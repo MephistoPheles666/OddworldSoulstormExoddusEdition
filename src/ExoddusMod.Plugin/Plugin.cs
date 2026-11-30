@@ -3,6 +3,7 @@ using System.IO;
 using BepInEx;
 using BepInEx.Unity.IL2CPP;
 using ExoddusMod.Core;
+using ExoddusMod.Plugin.Features;
 using HarmonyLib;
 
 namespace ExoddusMod.Plugin
@@ -19,7 +20,9 @@ namespace ExoddusMod.Plugin
             Log.LogInfo($"{Name} {Version} loaded");
             var folder = Path.GetDirectoryName(typeof(ExoddusPlugin).Assembly.Location) ?? "";
             var session = OpenSessionLog(folder);
-            InstallProbes(folder, session);
+            Probe.Attach(Log, session);
+            InstallFeatures();
+            InstallProbes(folder);
             InstallTestKeys();
         }
 
@@ -50,7 +53,33 @@ namespace ExoddusMod.Plugin
             }
         }
 
-        private void InstallProbes(string folder, SessionLog session)
+        private void InstallFeatures()
+        {
+            var harmony = new Harmony(Guid + ".features");
+            Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with the game's own hold-to-skip.",
+                CutsceneSkip.Install);
+        }
+
+        // Each feature installs on its own: a failure in one leaves the others working.
+        private void Feature(Harmony harmony, string key, string description, Action<Harmony> install)
+        {
+            try
+            {
+                if (!Config.Bind("Features", key, true, description).Value)
+                {
+                    Probe.Note($"FEATURE {key}: off in config");
+                    return;
+                }
+                install(harmony);
+                Probe.Note($"FEATURE {key}: installed");
+            }
+            catch (Exception e)
+            {
+                Log.LogError($"FEATURE {key} failed to install: {e}");
+            }
+        }
+
+        private void InstallProbes(string folder)
         {
             var path = Path.Combine(folder, "probes.txt");
             if (!File.Exists(path))
@@ -62,7 +91,7 @@ namespace ExoddusMod.Plugin
             try
             {
                 var targets = ProbeList.Parse(File.ReadAllLines(path), Log.LogWarning);
-                Probe.Install(new Harmony(Guid), targets, Log, session);
+                Probe.Install(new Harmony(Guid), targets, Log);
             }
             catch (Exception e)
             {

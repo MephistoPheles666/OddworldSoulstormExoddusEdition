@@ -73,5 +73,15 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(picked.SequenceEqual(new[] { "Rock", "StunMine", "Kevlar" }));
 }
 
+// SkipRules_OpensOnlyARunningCutscene
+Check(SkipRules.ShouldOpenCutscene(true, false, false));
+Check(!SkipRules.ShouldOpenCutscene(false, false, false));
+Check(!SkipRules.ShouldOpenCutscene(true, true, false));   // the game closes skipping near the end
+Check(!SkipRules.ShouldOpenCutscene(true, false, true));   // one skip per cutscene
+// SkipRules_OpensOnlyAPlayingPreparedMovie
+Check(SkipRules.ShouldOpenMovie(true, true));
+Check(!SkipRules.ShouldOpenMovie(false, true));
+Check(!SkipRules.ShouldOpenMovie(true, false));
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

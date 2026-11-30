@@ -20,10 +20,15 @@ namespace ExoddusMod.Plugin
         private static ManualLogSource _log;
         private static SessionLog _session;
 
-        public static void Install(Harmony harmony, IReadOnlyList<ProbeTarget> targets, ManualLogSource log, SessionLog session)
+        /// <summary>Set up logging first, so that features can log even when no probes are installed.</summary>
+        public static void Attach(ManualLogSource log, SessionLog session)
         {
             _log = log;
             _session = session;
+        }
+
+        public static void Install(Harmony harmony, IReadOnlyList<ProbeTarget> targets, ManualLogSource log)
+        {
             var prefix = new HarmonyMethod(typeof(Probe).GetMethod(nameof(Prefix), BindingFlags.Static | BindingFlags.NonPublic));
             var gameAssembly = typeof(global::FlyingMine).Assembly;
             var hooked = 0;
