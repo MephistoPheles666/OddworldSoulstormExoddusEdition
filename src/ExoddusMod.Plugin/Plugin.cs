@@ -62,9 +62,11 @@ namespace ExoddusMod.Plugin
                 TapInsteadOfHold.Install);
             var mines = Feature(harmony, "MinesExplodeOnAnyHit", "Flying mines explode when hit by any thrown object or by gunfire.",
                 FlyingMines.Install);
+            var auto = Feature(harmony, "AutoPossession", "Chanting possesses the nearest slig visible on screen, on any platform.",
+                AutoPossession.Install);
 
             // The help lists only what is really running.
-            MenuHelp.Text = HelpText.Render(HelpText.Title, HelpText.Lines(skip, tap, mines));
+            MenuHelp.Text = HelpText.Render(HelpText.Title, HelpText.Lines(skip, tap, mines, auto));
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 

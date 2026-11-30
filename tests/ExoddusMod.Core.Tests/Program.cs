@@ -203,10 +203,10 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
 
 // HelpText_ListsEveryKeyAndOnlyTheFeaturesThatAreOn
 {
-    var all = HelpText.Lines(skip: true, tap: true, mines: true);
-    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES" }));
+    var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true);
+    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT" }));
     Check(all.All(l => l.Text.Length > 0));
-    var off = HelpText.Lines(skip: false, tap: false, mines: false);
+    var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false);
     Check(off.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10" }));
     var rich = HelpText.Render("MOD", new[] { new HelpLine("F6", "Give items") });
     Check(rich.Contains("MOD") && rich.Contains(">F6<") && rich.Contains("Give items"));

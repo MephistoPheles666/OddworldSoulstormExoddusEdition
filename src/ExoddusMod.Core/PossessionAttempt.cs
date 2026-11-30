@@ -1,3 +1,4 @@
+#nullable enable
 using System.Collections.Generic;
 
 namespace ExoddusMod.Core
@@ -6,7 +7,7 @@ namespace ExoddusMod.Core
     public sealed class PossessionAttempt
     {
         private readonly int _framesPerTarget;
-        private IReadOnlyList<int> _order;
+        private IReadOnlyList<int>? _order;
         private int _frame;
 
         public PossessionAttempt(int framesPerTarget)
