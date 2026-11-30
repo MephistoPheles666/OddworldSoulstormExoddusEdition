@@ -88,5 +88,16 @@ Check(MineRules.ShouldDetonate(true, false));
 Check(!MineRules.ShouldDetonate(true, true));    // a second hit must not restart the fuse
 Check(!MineRules.ShouldDetonate(false, false));
 
+// ShotPath_FindsTheMineUnlessSomethingSolidIsInFront
+{
+    static PathHit Hit(float d, HitKind k) => new PathHit(d, k);
+    Check(ShotPath.FirstMine(new[] { Hit(5, HitKind.Mine) }) == 0);
+    Check(ShotPath.FirstMine(new[] { Hit(5, HitKind.Mine), Hit(2, HitKind.Solid) }) == -1);       // behind a wall
+    Check(ShotPath.FirstMine(new[] { Hit(9, HitKind.Solid), Hit(5, HitKind.Mine) }) == 1);        // input is unordered
+    Check(ShotPath.FirstMine(new[] { Hit(1, HitKind.Character), Hit(5, HitKind.Mine) }) == 1);    // the shooter itself
+    Check(ShotPath.FirstMine(new[] { Hit(2, HitKind.Solid) }) == -1);
+    Check(ShotPath.FirstMine(Array.Empty<PathHit>()) == -1);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
