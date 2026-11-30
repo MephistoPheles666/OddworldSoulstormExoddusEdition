@@ -31,12 +31,12 @@ Az eredeti Oddysee és Exoddus néhány mechanikája hiányzik a Soulstormból, 
 - *(A tervíró döntése)* „Háttérben” = a kamera irányában mérve legalább 8 egységgel mélyebben vagy előrébb áll, mint Abe. A küszöb a próbák alapján hangolható.
 
 ### 2. Lövés a háttér platformról
-Referencia a megrendelő emlékezete alapján (régi PS1-es játék, sok ilyen rész a barracks/comm tower pályán). Webes keresés ezt a részletet sem megerősíteni, sem cáfolni nem tudta, ezért a leírás a mérvadó.
-- A háttérben lévő megszállt slig **a kamera felé fordulva** lő előre. Ugyanazzal a tűzgombbal, mint máskor; külön célzási mód nincs.
-- Alapból a slig **a saját platformján** lévőket lövi.
-- Ha a játékos lövés közben a **lefelé** gombot nyomja, a tűz a **fő platform felé, Abe irányába** összpontosul át.
-- *(A tervíró döntése)* Az átirányítás addig tart, amíg a lefelé gomb le van nyomva; elengedés után a tűz visszaáll a saját platformra.
-- *(A tervíró döntése)* Ez a háttérből a fő platformra irányra vonatkozik. Az előtérben lévő megszállt slig lövése és az ellenséges sligek viselkedése nem változik.
+*A megrendelő 2026-12-01-i leírása; felülírja a korábbi, emlékezet alapján írt „kamera felé lő, lefelé gomb” változatot.*
+- A háttérben megszállt (automatikusan elfoglalt) sliggel a játékos a guggolás gombját (**S** vagy **X**) nyomva tartja, közben a **jobb egérgombbal** céloz az előtéri platformra, a **bal egérgombbal** lő.
+- A célzás **kézi és szabad**: nincs automatikus célzás, és nem csak derékszögben lehet lőni.
+- *(A tervíró döntése)* A célpont az egérmutató alatti pont Abe mélységében. A lövedék a célhoz közeledésig átmegy a díszleteken (a saját platform korlátján is).
+- *(A tervíró döntése)* A gombok nélkül a slig lövése változatlan. Az irányított gömbbel megszállt és az ellenséges sligekre nem vonatkozik. Kontrollerre nincs külön kezelés.
+- A slig kamera felé forduló testtartása nem része ennek a lépésnek.
 - A fő platformon eltalált tárgyakra a 3. pont táblázata érvényes.
 
 ### 3. Szétlőhető és felrobbantható dolgok

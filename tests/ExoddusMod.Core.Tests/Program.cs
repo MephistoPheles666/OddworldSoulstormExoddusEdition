@@ -204,7 +204,7 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
 // HelpText_ListsEveryKeyAndOnlyTheFeaturesThatAreOn
 {
     var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true);
-    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT" }));
+    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "S / X + RMB" }));
     Check(all.All(l => l.Text.Length > 0));
     var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false);
     Check(off.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10" }));
@@ -280,6 +280,31 @@ Check(!StrayRule.ShouldPullBack(strayed: 1.0f, turning: false));    // the turn 
 Check(!StrayRule.ShouldPullBack(50f, turning: true));               // never interrupt a turn: it would be undone
 Check(!StrayRule.ShouldPullBack(StrayRule.Limit, false));
 Check(StrayRule.ShouldPullBack(StrayRule.Limit + 0.1f, false));     // walking off its spot
+
+// ForegroundAim_NeedsADistantSligCrouchKeyAndRightButton
+Check(ForegroundAim.Active(distantSlig: true, sKey: true, xKey: false, rightButton: true));
+Check(ForegroundAim.Active(true, false, true, true));
+Check(!ForegroundAim.Active(false, true, true, true));       // normal sligs shoot as before
+Check(!ForegroundAim.Active(true, false, false, true));
+Check(!ForegroundAim.Active(true, true, false, false));
+// ForegroundAim_PointsAtTheMouseOnAbesDepth
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var forward = V(0, 0, 1);                                                 // camera looks along +z
+    var hit = ForegroundAim.PointOnPlane(V(0, 0, 0), V(0.5f, 0.25f, 1f), V(100, 100, 20), forward);
+    Check(hit == V(10, 5, 20));                                               // at Abe's depth, wherever Abe stands
+    Check(ForegroundAim.PointOnPlane(V(0, 0, 0), V(1, 0, 0), V(0, 0, 20), forward) == null);    // parallel
+    Check(ForegroundAim.PointOnPlane(V(0, 0, 30), V(0, 0, 1), V(0, 0, 20), forward) == null);   // behind the ray
+}
+// ForegroundAim_TheBulletFliesToThePointAndPastItAndSkipsSceneryOnTheWay
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var shot = ForegroundAim.Shot(V(0, 0, 40), V(0, 30, 0), speed: 100f);
+    Check(System.Numerics.Vector3.Distance(shot.Velocity, V(0, 60, -80)) < 0.001f);
+    Check(Math.Abs(shot.ClearDistance - (50f - ForegroundAim.HitWindow)) < 0.001f);
+    Check(shot.LifeTime * 100f > 50f);                                        // long enough to arrive
+    Check(ForegroundAim.Shot(V(0, 0, 0), V(1, 0, 0), 100f).ClearDistance == 0f);  // very close: skip nothing
+}
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

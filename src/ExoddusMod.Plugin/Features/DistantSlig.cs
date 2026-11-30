@@ -52,7 +52,7 @@ namespace ExoddusMod.Plugin.Features
             if (slig != null) Probe.Note($"POSSESS released {slig.gameObject.name}: {why}");
         }
 
-        private static bool IsHeld(global::Character character)
+        internal static bool IsHeld(global::Character character)
             => _held != null && character != null && character.GetInstanceID() == _held.GetInstanceID();
 
         private static bool BeforeCameraUpdate()

@@ -41,6 +41,7 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(AutoPossession), nameof(BeforeSligPossessed)),
                 postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterSligPossessed)));
             DistantSlig.Install(harmony);
+            DistantSligAim.Install(harmony);
         }
 
         private static void AfterBallStarts(global::PossessionJumpingBall __instance, global::Character fromCharacter)

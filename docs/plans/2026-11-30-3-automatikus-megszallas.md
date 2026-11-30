@@ -139,3 +139,8 @@ Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe
 **Próba:** a háttérslig megszállása működik; a kamera mégis a sligre ugrik, és a slig járáskor leesik.
 **Ok:** az `OddCineCamera.UpdatePathControllerAndCharacterState` képkockánként `App.get_Player`-t kérdez (a `cameraFocus` kapcsoló ezért hatástalan; a gömb is „játékos”). A járás animációból jön (`Character.OnAnimatorMove` → `DefaultMove`), ezért az `ApplySelfMotionDelta` hatástalan; az alapállásból a járást `ControllableCharacter.InputInFacingDirection` indítja (Idle, PushWall, Turn), a megfordulás külön kérdés.
 **Javítás:** az `App.SetPlayer` és `ApplySelfMotionDelta` megoldás törölve. `Oddworld.OddCineCamera.OddLateUpdate` kimarad, amíg `CameraHold.ShouldHold`; `InputInFacingDirection` a tartott sligre `false`; biztonsági háló: ha a slig 1 egységnél messzebb kerül a helyétől, a játék teleportja visszateszi (`POSSESS pulled back`).
+
+## 6. fázis: kézi célzás a háttérből (spec 2. pont, a megrendelő leírása szerint)
+**Kódból:** a játékos-slig lövése: `PantsSlig.PlayerAimMoveExecute` → `Gun` → `Projectile.Shoot(slig)`. A játék mélységi lövései `minTravelDistance`-szel haladnak át a díszleteken (a pontos jelentése következtetés).
+**Megoldás:** `ForegroundAim` (Core, tesztelt) + `DistantSligAim`: a tartott slig lövedékének sebessége, iránya, `minTravelDistance` és élettartama a `Projectile.Shoot(ShootingSlig)` postfixében íródik át, ha `S`/`X` és jobb egérgomb lenyomva. Naplósor: `AIM foreground shot`.
+**Nem igazolt:** a játék engedi-e a célzást és a lövést a guggolás gombja mellett; a célkereszt egybeesik-e a számított célponttal; a lövedék eléri-e a célt.

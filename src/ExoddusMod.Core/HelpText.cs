@@ -27,7 +27,11 @@ namespace ExoddusMod.Core
             if (skip) lines.Add(new HelpLine("SPACE", "Skip cutscene or video (one tap)"));
             if (tap) lines.Add(new HelpLine("ONE TAP", "Tie, pickpocket, untie, heal, close help"));
             if (mines) lines.Add(new HelpLine("FLYING MINES", "Explode when hit by throws or shots"));
-            if (auto) lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));
+            if (auto)
+            {
+                lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));
+                lines.Add(new HelpLine("S / X + RMB", "Distant slig: aim at the near platform"));
+            }
             return lines;
         }
 
