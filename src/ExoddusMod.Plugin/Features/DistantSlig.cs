@@ -1,4 +1,7 @@
+using System.Globalization;
+using ExoddusMod.Core;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ExoddusMod.Plugin.Features
 {
@@ -11,34 +14,35 @@ namespace ExoddusMod.Plugin.Features
     {
         private const string Feature = "AutoPossession";
         private const int UnpossessedFramesBeforeRelease = 30;
+        private const float StrayLimit = 1f;
 
         private static global::PantsSlig _held;
-        private static bool _couldWalk;
+        private static Vector3 _anchor;
         private static int _unpossessedFrames;
+        private static bool _cameraHeld;
 
         public static void Install(Harmony harmony)
         {
-            harmony.Patch(AccessTools.Method(typeof(global::App), "SetPlayer"),
-                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeSetPlayer)));
+            // The game's cinematic camera asks every frame who the player is and follows them (the possession ball
+            // counts too), so the view can only be kept by not letting it update.
+            harmony.Patch(AccessTools.Method(typeof(global::Oddworld.OddCineCamera), "OddLateUpdate"),
+                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCameraUpdate)));
+            // The game's one question before a standing slig starts walking: "is the player pushing the way it faces?"
+            // Pushing the other way is asked separately and still turns it around.
+            harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInFacingDirection"),
+                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterAskedToWalk)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "EndPossession"),
                 postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterSligReleased)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "OddUpdate"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeSligUpdate)));
         }
 
-        /// <summary>Called before the game possesses it: the camera may be asked for during that very call.</summary>
         public static void Take(global::PantsSlig slig)
         {
             Release("another slig was taken");
             _held = slig;
-            _couldWalk = slig.ApplySelfMotionDelta;
+            _anchor = slig.transform.position;
             _unpossessedFrames = 0;
-        }
-
-        /// <summary>Called once the game has possessed it.</summary>
-        public static void HoldInPlace(global::PantsSlig slig)
-        {
-            if (IsHeld(slig)) slig.ApplySelfMotionDelta = false;
         }
 
         public static void Release(string why)
@@ -46,25 +50,36 @@ namespace ExoddusMod.Plugin.Features
             if (ReferenceEquals(_held, null)) return;
             var slig = _held;
             _held = null;
-            if (slig == null) return;   // destroyed with its level
-            slig.ApplySelfMotionDelta = _couldWalk;
-            Probe.Note($"POSSESS released {slig.gameObject.name}: {why}");
+            if (slig != null) Probe.Note($"POSSESS released {slig.gameObject.name}: {why}");
         }
 
-        private static bool IsHeld(global::PantsSlig slig)
-            => _held != null && slig.GetInstanceID() == _held.GetInstanceID();
+        private static bool IsHeld(global::Character character)
+            => _held != null && character != null && character.GetInstanceID() == _held.GetInstanceID();
 
-        // Control still passes to the slig; only its request for the camera is dropped.
-        private static void BeforeSetPlayer(global::Character player, ref bool cameraFocus)
+        private static bool BeforeCameraUpdate()
         {
-            var focus = cameraFocus;
+            var update = true;
             Guard.Run(Feature, () =>
             {
-                if (player == null || _held == null || player.GetInstanceID() != _held.GetInstanceID() || !focus) return;
-                focus = false;
-                Probe.Note($"POSSESS camera stays with Abe ({player.gameObject.name})");
+                var hold = CameraHold.ShouldHold(_held != null, AutoPossession.Attempting, AutoPossession.FramesSinceBallRan);
+                if (hold != _cameraHeld)
+                {
+                    _cameraHeld = hold;
+                    Probe.Note(hold ? "POSSESS camera held on Abe's view" : "POSSESS camera follows the game again");
+                }
+                update = !hold;
             });
-            cameraFocus = focus;
+            return update;
+        }
+
+        private static void AfterAskedToWalk(global::ControllableCharacter __instance, ref bool __result)
+        {
+            var walk = __result;
+            Guard.Run(Feature, () =>
+            {
+                if (walk && IsHeld(__instance)) walk = false;
+            });
+            __result = walk;
         }
 
         private static void BeforeSligUpdate(global::PantsSlig __instance)
@@ -72,14 +87,21 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (!IsHeld(__instance)) return;
-                if (__instance.IsPossessed)
+                if (!__instance.IsPossessed)
                 {
-                    _unpossessedFrames = 0;
-                    __instance.ApplySelfMotionDelta = false;
+                    // Death or a reloaded checkpoint ends a possession without the usual call.
+                    if (++_unpossessedFrames >= UnpossessedFramesBeforeRelease) Release("no longer possessed");
+                    return;
                 }
-                else if (++_unpossessedFrames >= UnpossessedFramesBeforeRelease)
+                _unpossessedFrames = 0;
+
+                // Safety net for any other way of moving (aiming while moving, for one): never let it leave its spot.
+                var strayed = Vector3.Distance(__instance.transform.position, _anchor);
+                if (strayed > StrayLimit)
                 {
-                    Release("no longer possessed");   // death or a reloaded checkpoint
+                    Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS pulled back {0} from {1:F1} away (state={2})",
+                        __instance.gameObject.name, strayed, __instance.State));
+                    __instance.Teleport(_anchor, __instance.transform.rotation, true, false, true);
                 }
             });
         }

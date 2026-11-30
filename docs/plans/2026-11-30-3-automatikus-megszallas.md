@@ -134,3 +134,8 @@ Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe
 
 ### Task 7: Játékpróba
 (a) háttérbeli slig: kamera Abe nézetében, forgás/célzás/lövés, nem esik le, kilépés után Abe normálisan mozog; (b) fő síkbeli slig a képen: kézi gömb, a megszállt slig járni tud, kamera a megszokott; (c) checkpoint után újra ugyanaz a háttérbeli slig; (d) nagyon távoli mesterlövész; (e) mod nélküli betöltés.
+
+## Módosítás a 4. próba után (kamera és leesés)
+**Próba:** a háttérslig megszállása működik; a kamera mégis a sligre ugrik, és a slig járáskor leesik.
+**Ok:** az `OddCineCamera.UpdatePathControllerAndCharacterState` képkockánként `App.get_Player`-t kérdez (a `cameraFocus` kapcsoló ezért hatástalan; a gömb is „játékos”). A járás animációból jön (`Character.OnAnimatorMove` → `DefaultMove`), ezért az `ApplySelfMotionDelta` hatástalan; az alapállásból a járást `ControllableCharacter.InputInFacingDirection` indítja (Idle, PushWall, Turn), a megfordulás külön kérdés.
+**Javítás:** az `App.SetPlayer` és `ApplySelfMotionDelta` megoldás törölve. `Oddworld.OddCineCamera.OddLateUpdate` kimarad, amíg `CameraHold.ShouldHold`; `InputInFacingDirection` a tartott sligre `false`; biztonsági háló: ha a slig 1 egységnél messzebb kerül a helyétől, a játék teleportja visszateszi (`POSSESS pulled back`).

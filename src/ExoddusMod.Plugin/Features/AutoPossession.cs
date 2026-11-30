@@ -23,6 +23,12 @@ namespace ExoddusMod.Plugin.Features
         private static Vector3 _startPosition;
         private static int _current = -1;
         private static int _reportedAfter = -1;
+        private static int _ballRanFrame;
+
+        /// <summary>A jump to a distant slig is under way.</summary>
+        internal static bool Attempting => Attempt.Active;
+
+        internal static int FramesSinceBallRan => Time.frameCount - _ballRanFrame;
 
         public static void Install(Harmony harmony)
         {
@@ -88,6 +94,7 @@ namespace ExoddusMod.Plugin.Features
                 }
 
                 _ball = __instance;
+                _ballRanFrame = Time.frameCount;
                 _startPosition = __instance.transform.position;
                 Attempt.Start(ordered);
             });
@@ -99,6 +106,7 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (!Attempt.Active || _ball == null || __instance.GetInstanceID() != _ball.GetInstanceID()) return;
+                _ballRanFrame = Time.frameCount;
 
                 // A new ball waits half a second before it searches at all; the mod waits with it, and only moves
                 // the ball once the game will actually look around.
@@ -161,7 +169,6 @@ namespace ExoddusMod.Plugin.Features
                 if (!Attempt.Active) return;
                 Probe.Note($"POSSESS ok {__instance.gameObject.name}");
                 Reset();
-                DistantSlig.HoldInPlace(__instance);
             });
         }
 

@@ -268,5 +268,12 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
     Check(a.TargetFor(-0.2f) == null && !a.Active);
 }
 
+// CameraHold_KeepsAbesViewOnlyWhileADistantPossessionIsReallyGoingOn
+Check(CameraHold.ShouldHold(holdingDistantSlig: true, attempting: false, framesSinceBallRan: 100000));
+Check(CameraHold.ShouldHold(false, true, 0));
+Check(CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames));
+Check(!CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames + 1));   // the ball died on the way
+Check(!CameraHold.ShouldHold(false, false, 0));                                   // normal play and steered ball
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
