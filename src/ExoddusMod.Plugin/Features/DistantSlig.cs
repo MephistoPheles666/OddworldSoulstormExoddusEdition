@@ -19,6 +19,9 @@ namespace ExoddusMod.Plugin.Features
         private static Vector3 _anchor;
         private static int _unpossessedFrames;
         private static bool _cameraHeld;
+        private static string _lastSeen;
+
+        internal static global::PantsSlig Held => _held;
 
         public static void Install(Harmony harmony)
         {
@@ -93,6 +96,7 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
                 _unpossessedFrames = 0;
+                TraceMovement(__instance);
 
                 // Safety net for any other way of moving (aiming while moving, for one): never let it leave its spot.
                 var strayed = Vector3.Distance(__instance.transform.position, _anchor);
@@ -103,6 +107,21 @@ namespace ExoddusMod.Plugin.Features
                     __instance.Teleport(_anchor, __instance.transform.rotation, true, false, true);
                 }
             });
+        }
+
+        // Diagnostic for the awkward turning: one line whenever the state, the heading or the keys change.
+        private static void TraceMovement(global::PantsSlig slig)
+        {
+            var forward = slig.transform.forward;
+            var position = slig.transform.position;
+            var seen = string.Format(CultureInfo.InvariantCulture, "state={0} heading=({1:F0},{2:F0}) keys={3}{4}{5}",
+                slig.State, forward.x, forward.z, Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? "L" : "",
+                Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? "R" : "",
+                Input.GetMouseButton(1) ? "M" : "");
+            if (seen == _lastSeen) return;
+            _lastSeen = seen;
+            Probe.Note(string.Format(CultureInfo.InvariantCulture, "DISTANT {0:F2} {1} off={2:F2} pos=({3:F2},{4:F2},{5:F2})",
+                Time.realtimeSinceStartup, seen, Vector3.Distance(position, _anchor), position.x, position.y, position.z));
         }
 
         private static void AfterSligReleased(global::PantsSlig __instance)

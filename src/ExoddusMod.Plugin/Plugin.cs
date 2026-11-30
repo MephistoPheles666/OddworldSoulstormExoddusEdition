@@ -46,6 +46,7 @@ namespace ExoddusMod.Plugin
             try
             {
                 AddComponent<TestKeys>();
+                AddComponent<AimMarker>();
             }
             catch (Exception e)
             {

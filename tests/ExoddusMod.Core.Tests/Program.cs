@@ -296,14 +296,28 @@ Check(!ForegroundAim.Active(true, true, false, false));
     Check(ForegroundAim.PointOnPlane(V(0, 0, 0), V(1, 0, 0), V(0, 0, 20), forward) == null);    // parallel
     Check(ForegroundAim.PointOnPlane(V(0, 0, 30), V(0, 0, 1), V(0, 0, 20), forward) == null);   // behind the ray
 }
-// ForegroundAim_TheBulletFliesToThePointAndPastItAndSkipsSceneryOnTheWay
+// ForegroundAim_TheTargetPlaneRunsAlongAbesPlatformNotAcrossTheCamerasView
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    static bool Parallel(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => Math.Abs(Math.Abs(System.Numerics.Vector3.Dot(a, b)) - 1f) < 0.001f;
+    var yawedCamera = System.Numerics.Vector3.Normalize(V(0.4f, -0.2f, 0.9f));
+    // Abe faces along his platform (the x axis): the plane's normal is z, however the camera is turned
+    Check(Parallel(ForegroundAim.LaneNormal(V(1, 0, 0), yawedCamera), V(0, 0, 1)));
+    Check(Parallel(ForegroundAim.LaneNormal(V(-1, 0.1f, 0), yawedCamera), V(0, 0, 1)));
+    // Abe turned towards or away from the camera tells nothing about the platform: fall back to the camera, flattened
+    Check(Parallel(ForegroundAim.LaneNormal(V(0.1f, 0, 1), V(0, -0.3f, 1)), V(0, 0, 1)));
+    Check(Parallel(ForegroundAim.LaneNormal(V(0, 1, 0), V(0, -0.3f, 1)), V(0, 0, 1)));
+}
+// ForegroundAim_TheBulletStartsJustShortOfTheSpotSoItsOwnPlatformCannotStopIt
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    static bool Near(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => System.Numerics.Vector3.Distance(a, b) < 0.001f;
     var shot = ForegroundAim.Shot(V(0, 0, 40), V(0, 30, 0), speed: 100f);
-    Check(System.Numerics.Vector3.Distance(shot.Velocity, V(0, 60, -80)) < 0.001f);
-    Check(Math.Abs(shot.ClearDistance - (50f - ForegroundAim.HitWindow)) < 0.001f);
-    Check(shot.LifeTime * 100f > 50f);                                        // long enough to arrive
-    Check(ForegroundAim.Shot(V(0, 0, 0), V(1, 0, 0), 100f).ClearDistance == 0f);  // very close: skip nothing
+    Check(Near(shot.Velocity, V(0, 60, -80)));
+    // HitWindow short of the spot, on the straight line from the gun
+    Check(Near(shot.Start, V(0, 30, 0) - V(0, 0.6f, -0.8f) * ForegroundAim.HitWindow));
+    Check(shot.LifeTime * 100f > ForegroundAim.HitWindow);
+    Check(Near(ForegroundAim.Shot(V(0, 0, 0), V(1, 0, 0), 100f).Start, V(0, 0, 0)));   // very close: no jump
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");

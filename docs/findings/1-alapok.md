@@ -113,3 +113,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 ## 5. fázis, 5. próba (`session-20261201-000017.log`)
 **Működik:** Abe-nézetű kamera; a közeli háttérslig és a nagyon messzi mesterlövész (`Sniper (29)`) is megszállható; a slig nem sétál el és nem esik le.
 **Hiba:** nem lehetett balra fordulni. **Ok (napló + kód):** a biztonsági háló pontosan 1,0 egységnyi elmozdulásnál `Turn` és `Aim` állapotban lépett közbe, és a `Character.Teleport` `EvaluateOrientation`-t hív, ami visszaállítja a nézésirányt. **Javítás:** `StrayRule` — fordulás közben nincs visszahúzás, egyébként 2,5 egység felett. Játékban még nem ellenőrzött.
+
+## 6. fázis, 1. próba (`session-20261201-001038.log`, 52 előtéri lövés)
+**Megrendelő:** a lövés nagyjából a célkereszt felé megy, de nem pontosan; a mélység rossz; „90 fokban maga alá lő”; a forgás nehézkes.
+**Igazolt okok:** (1) sok lövedék a slig saját lábánál csapódott be (pl. `(32,3; 1,6; -290,8)`): a `minTravelDistance` **nem** engedi át a lövedéket a díszleteken (a korábbi feltételezés téves volt). (2) A célsík a kamera irányára volt merőleges, a kamera ferde: a célpontok z-je −311…−319 a platform −315,5-je helyett.
+**Javítás:** a sík Abe platformja mentén (`ForegroundAim.LaneNormal`); a lövedék a célponttól 3 egységre indul tovább; saját célkereszt (`AimMarker`) az egérnél. Játékban még nem ellenőrzött.
+**Forgás:** ebben a naplóban nincs visszahúzás (`pulled back`), az ok ismeretlen. Hozzáadva a `DISTANT` mozgásnapló (állapot, nézésirány, billentyűk, elmozdulás).
