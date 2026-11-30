@@ -22,7 +22,7 @@ class HookTargets(unittest.TestCase):
 
     def test_the_real_sources_include_the_feature_hooks(self):
         targets = load().collect(TOOLS.parent / "src" / "ExoddusMod.Plugin")
-        for name in ("CutsceneHandler.OddUpdate", "Movie.Update", "ThrowablePickup.HitDetectionV2",
+        for name in ("CutsceneHandler.OddUpdate", "Movie.Update", "ThrowablePickup.OddFixedUpdate",
                      "ThrowablePickup.HandleEnvironmentHitV2", "Projectile.OddUpdate"):
             self.assertIn(name, targets)
 

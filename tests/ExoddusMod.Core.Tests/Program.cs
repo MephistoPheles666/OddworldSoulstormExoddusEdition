@@ -143,5 +143,27 @@ Check(MineRules.HitRadius(40f) == MineRules.MaxRadius + MineRules.ObjectMargin);
     Check(Near(Sweep.EntryPoint(V(0, 1), V(10, 1), mine, 1f), V(5, 1)));        // grazing
 }
 
+// Bounce_SendsTheObjectBackOffTheMine
+{
+    static System.Numerics.Vector3 V(float x, float y) => new(x, y, 0);
+    var n = V(-1, 0);                                                        // mine surface faces left
+    Check(Bounce.Off(V(10, 0), n, 0.5f) == V(-5, 0));                        // straight in, comes back slower
+    Check(Bounce.Off(V(10, 4), n, 0.5f) == V(-5, 2));                        // glancing: the sideways part keeps its sign
+    Check(Bounce.Off(V(-10, 0), n, 0.5f) == V(-10, 0));                      // already leaving: untouched
+}
+// GameSpeed_CyclesAndLeavesAPausedGameAlone
+{
+    var speed = new GameSpeed();
+    Check(speed.Multiplier == 1f && speed.ValueToApply(1f) == null);         // untouched game stays untouched
+    Check(speed.Next() == 2f && speed.ValueToApply(1f) == 2f);
+    Check(speed.ValueToApply(2f) == null);
+    Check(speed.ValueToApply(0f) == null);                                   // paused stays paused
+    Check(speed.ValueToApply(1f) == 2f);                                     // the game reset it after a pause
+    Check(speed.Next() == 5f);
+    Check(speed.Next() == 10f);
+    Check(speed.Next() == 1f && speed.ValueToApply(10f) == 1f);              // back to normal, restored once
+    Check(speed.ValueToApply(0.3f) == null);                                 // then the game's own slow motion works
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Globalization;
 using ExoddusMod.Core;
 using HarmonyLib;
 using UnityEngine;
@@ -15,9 +17,10 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HandleEnvironmentHitV2"),
                 postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterThrownObjectHit)));
 
-            // Most throws slip past the game's thin ray, so each stretch of flight is also checked by the mod.
-            harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HitDetectionV2"),
-                prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeThrownObjectHitTest)));
+            // Most throws slip past the game's thin ray, and the game only runs that test during part of a flight
+            // (bouncing is left to Unity's physics), so the mod follows every moving object itself.
+            harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "OddFixedUpdate"),
+                prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeThrownObjectStep)));
 
             // Gunfire: the game's own bullet ray is not known to see mines, so each frame's flight is checked here.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "OddUpdate"),
@@ -50,26 +53,54 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
-        // The game calls this for every stretch of a thrown object's flight, just before its own thin ray test.
-        // On a hit the object gets the game's own impact handling at the point of contact, so it breaks, bounces or
-        // goes off there instead of flying through; returning false stops the game from carrying the flight on.
-        private static bool BeforeThrownObjectHitTest(global::ThrowablePickup __instance, Vector3 startPosition)
+        private const float SmallestStep = 0.02f;      // less than this per physics step: lying still
+        private const float KeptSpeedAfterBounce = 0.5f;
+        private const float ForgetAfterSeconds = 0.5f; // a longer gap: the pooled object has been reused
+        private static readonly Dictionary<int, (Vector3 Position, float Time)> LastSeen =
+            new Dictionary<int, (Vector3, float)>();
+
+        // On a hit the object gets the game's own impact handling at the point of contact, so it breaks, sticks or
+        // goes off there. What is still flying afterwards is bounced back, because a mine is nothing Unity's
+        // physics would bounce it off.
+        private static void BeforeThrownObjectStep(global::ThrowablePickup __instance)
         {
-            var runGameTest = true;
             Guard.Run(Feature, () =>
             {
+                var id = __instance.GetInstanceID();
                 var to = __instance.transform.position;
-                if ((to - startPosition).magnitude > LongestFlightPerFrame) return;
+                var now = Time.time;
+                var known = LastSeen.TryGetValue(id, out var last) && now - last.Time <= ForgetAfterSeconds;
+                LastSeen[id] = (to, now);
+                if (!known || __instance.IsEquippedInHand) return;
 
-                var mine = MineSensor.FindHit(startPosition, to, __instance.transform, out var impact, out var normal);
+                var from = last.Position;
+                var length = (to - from).magnitude;
+                if (length < SmallestStep || length > LongestFlightPerFrame) return;
+
+                var mine = MineSensor.FindHit(from, to, __instance.transform, out var impact, out var normal);
                 if (mine == null || !MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
 
+                var body = __instance.GetComponent<Rigidbody>();
+                var arriving = body != null ? body.velocity : (to - from) / Time.fixedDeltaTime;
+                Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                    "MINE contact {0}: thrown={1}, body={2}, speed={3:F1}", __instance.gameObject.name,
+                    __instance.Thrown, body == null ? "none" : body.isKinematic ? "kinematic" : "dynamic",
+                    arriving.magnitude));
+
                 __instance.transform.position = impact;
-                __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);   // its postfix sets the mine off
-                runGameTest = false;
+                LastSeen[id] = (impact, now);
+                __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
+                Detonate(mine, $"thrown {__instance.gameObject.name}");   // in case the game's handler did not report it
+
+                if (body != null && !body.isKinematic && __instance.gameObject.activeInHierarchy)
+                {
+                    var bounced = Bounce.Off(ToNumerics(arriving), ToNumerics(normal), KeptSpeedAfterBounce);
+                    body.velocity = new Vector3(bounced.X, bounced.Y, bounced.Z);
+                }
             });
-            return runGameTest;
         }
+
+        private static System.Numerics.Vector3 ToNumerics(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
         private static void AfterThrownObjectHit(Transform hitTransform)
         {

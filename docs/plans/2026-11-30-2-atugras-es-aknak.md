@@ -123,3 +123,9 @@ Robbanástól (3. tábla második sora) az aknák a naplók szerint már most fe
 **Próba eredménye:** a találatok működnek, de a robbanás késik, a tárgy pedig átrepül az aknán.
 **Ok:** a mod a láncrobbanás indítóját (`StartChainExplosion`) hívta, amely véletlen ideig vár; a lejáratkor az `Explosive.OddUpdate` csak `Explode(new ExplosiveParams(m_damage, true))`-t hív. A saját találatérzékelés a tárgynak nem jelzett, ezért az repült tovább.
 **Javítás:** közvetlen találatnál azonnali `Explode`, ugyanazokkal a paraméterekkel, a robbanás idejére felhúzott `m_bChainExplosionHappening` jelzővel. A dobott tárgy a becsapódási ponton (`Sweep.EntryPoint`) a játék saját `HandleEnvironmentHitV2` kezelését kapja, és a játék további röptetése abban a lépésben elmarad. Az aknák egymás közti láncrobbanása változatlan.
+
+## Módosítás a harmadik játékpróba után
+**Próba eredménye:** palack, kő, brew jó; a pattanó cukorkák és a flare átrepülnek.
+**Ok (kódból):** a pattanást a Unity fizikája végzi (`Throw` rugalmas anyagot ad az ütközőnek), az akna pedig nem fizikai akadály, ezért a becsapódáskezelés nem téríti el a tárgyat. A Rock Candy / flare esetében a naplóban nem volt nyom: feltételezés, hogy a játék vizsgálata nem fut a mozgásuk minden szakaszán.
+**Javítás:** a mod a `ThrowablePickup.OddFixedUpdate` prefixében maga követi minden mozgó tárgyat (a `HitDetectionV2` hook megszűnt); találat után a még repülő tárgy sebessége visszaverődik (`Bounce.Off`, 0,5). Naplósor: `MINE contact` (a feltételezés ellenőrzéséhez).
+**Új tesztgomb (megrendelői kérés):** F10 — játéksebesség x1 → x2 → x5 → x10 → x1; szünetben nem nyúl az időhöz.
