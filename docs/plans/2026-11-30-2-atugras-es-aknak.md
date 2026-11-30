@@ -136,3 +136,6 @@ Robbanástól (3. tábla második sora) az aknák a naplók szerint már most fe
 - **Súgó- és üzenetablak:** `TutorialScreen.OddUpdate`, `InGamePromptScreen.OddUpdate`; `TapToComplete` az átörökölt lenyomás ellen. Az `OnShow` hook elmaradt: az `InGamePromptScreen.OnShow` kódja közös az `InitializeHoldTimer`-rel (az ellenőrzés jelezte).
 - **Nincs lefedve / nem igazolt:** `DialogManager` párbeszédek (a tartás-mezőire a kódban nem találtam hivatkozást); más, névből nem azonosítható nyomva tartásos művelet.
 - Új kapcsoló: `[Features] TapInsteadOfHold`.
+
+## Kiegészítés: menüsúgó (megrendelői kérés)
+`MenuHelp` + `HelpText`: a mod vezérlése a főmenün (alul, a menü alatt) és a szünetmenün (bal alul), a menü saját betűtípusával, angolul (a játék feliratai angolok — a tervíró döntése). Csak a ténylegesen futó funkciók sorai jelennek meg; almenüben rejtett. Kapcsoló: `[Features] MenuHelp`.

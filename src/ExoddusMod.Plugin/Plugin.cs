@@ -56,30 +56,36 @@ namespace ExoddusMod.Plugin
         private void InstallFeatures()
         {
             var harmony = new Harmony(Guid + ".features");
-            Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with one tap of Space.",
+            var skip = Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with one tap of Space.",
                 CutsceneSkip.Install);
-            Feature(harmony, "TapInsteadOfHold", "One tap for tying, pickpocketing, untying, healing and for closing help windows.",
+            var tap = Feature(harmony, "TapInsteadOfHold", "One tap for tying, pickpocketing, untying, healing and for closing help windows.",
                 TapInsteadOfHold.Install);
-            Feature(harmony, "MinesExplodeOnAnyHit", "Flying mines explode when hit by any thrown object or by gunfire.",
+            var mines = Feature(harmony, "MinesExplodeOnAnyHit", "Flying mines explode when hit by any thrown object or by gunfire.",
                 FlyingMines.Install);
+
+            // The help lists only what is really running.
+            MenuHelp.Text = HelpText.Render(HelpText.Title, HelpText.Lines(skip, tap, mines));
+            Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 
         // Each feature installs on its own: a failure in one leaves the others working.
-        private void Feature(Harmony harmony, string key, string description, Action<Harmony> install)
+        private bool Feature(Harmony harmony, string key, string description, Action<Harmony> install)
         {
             try
             {
                 if (!Config.Bind("Features", key, true, description).Value)
                 {
                     Probe.Note($"FEATURE {key}: off in config");
-                    return;
+                    return false;
                 }
                 install(harmony);
                 Probe.Note($"FEATURE {key}: installed");
+                return true;
             }
             catch (Exception e)
             {
                 Log.LogError($"FEATURE {key} failed to install: {e}");
+                return false;
             }
         }
 

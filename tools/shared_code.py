@@ -67,6 +67,7 @@ for i in range(images_size // IMAGE):
 
 by_address = collections.defaultdict(list)
 address_of = collections.defaultdict(list)
+aliases = {}  # "Namespace.Type.Method" -> "Type.Method"
 for index, t in enumerate(types):
     module = owner.get(index)
     if module not in pointers:
@@ -86,13 +87,16 @@ for index, t in enumerate(types):
             full = f"{t['full']}.{s(m[0])}"
             by_address[address].append(full)
             address_of[full].append(address)
+            if t["ns"]:
+                aliases[f"{t['ns']}.{full}"] = full
 
 sys.path.insert(0, str(HERE))  # the script runs with -I, which leaves its own folder off the path
 from hook_targets import collect
 
 targets = collect(HERE.parent / "src" / "ExoddusMod.Plugin")
 problems = 0
-for target in targets:
+for written in targets:
+    target = aliases.get(written, written)
     if target not in address_of:
         problems += 1
         print(f"NO ADDRESS  {target}")

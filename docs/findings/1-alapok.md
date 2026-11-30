@@ -81,3 +81,7 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 **A kódátnézés után javítva, játékban még nem ellenőrizve:** egy lenyomás egy jelenetet ugrik át (`SkipLatch`: a lenyomott Space mellett induló jelenet felengedésig zárva); a fal-ellenőrzés az akna középpontjáig is vizsgál; a megosztott kód ellenőrzése a funkcióhookokra is kiterjed (53 célpont, 0 veszélyes).
 
 **Nyitott:** sliglövés okozta aknarobbanás; fal mögötti akna; a stáblista (`CreditsScreen` nem `Movie` és nem `CutsceneHandler`) és a nem átugorható induló logók lefedettsége; csak egyetlen „soha nem átugorható” átvezető van kipróbálva.
+
+## Harmadik–negyedik játékpróba (megrendelő)
+„Minden a terv szerint működik”: az egy lenyomásos műveletek és a pattanó tárgyakkal történő aknarobbantás is. A naplóban 0 funkcióhiba. Külön nem lett visszaigazolva: sliglövés okozta aknarobbanás, fal mögötti akna, F10.
+**Még mindig hiányzik:** gyalogos (`PantsSlig`) slig megszállása a naplókban (0 eset) — az 5. fázishoz kell.
