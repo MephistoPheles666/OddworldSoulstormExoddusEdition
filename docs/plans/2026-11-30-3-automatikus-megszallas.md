@@ -111,3 +111,26 @@ Check(!a.Active);
 - [ ] **Step 4:** Checkpoint megszállás után, betöltése `enabled = false` mellett; utána vissza `true`. Commit: `docs: auto possession verification`.
 
 A háttérből a fő platformra lövés (spec 2. pont) a következő terv.
+
+## Módosítás a 2. próba után (spec 1. pont módosítása)
+
+**Próba:** a háttérbeli megszállás egyszer sikerült (lövéssel). Hibák: checkpoint után ugyanaz a slig nem szállható meg; a kamera a slig mögé ugrik; elindulva a slig leesik; két nagyon távoli mesterlövész nem szállható meg. Kérés: azonnali átugrás csak akkor, ha csak háttérbeli slig látszik.
+
+**Kódból:** a kamerát `PantsSlig.PlayerPossessedEnter` → `App.SetPlayer(slig, cameraFocus)` váltja (biztonságosan hookolható). A járás a karakter önmozgásából jön: `Character.ApplySelfMotionDelta`. Hogy ezek kikapcsolása a várt hatást adja-e, nem igazolt.
+
+### Task 4: Mikor automatikus (Core, TDD)
+`static bool PossessionMode.IsOffLane(float abeDepth, float sligDepth)` — `|sligDepth - abeDepth| >= 8`.
+`static IReadOnlyList<int> PossessionMode.AutoTargets(float abeDepth, IReadOnlyList<ScreenPoint> sligs, IReadOnlyList<int> visibleOrder)` — ha a láthatók közt bármelyik nem off-lane: üres lista (kézi gömb); különben `visibleOrder`.
+Tesztek: csak háttérbeli → a sorrend változatlan; egy fő síkbeli és egy háttérbeli → üres; előtérbeli (8-cal közelebb) is off-lane; pontosan 8 → off-lane, 7,9 → nem; nincs látható → üres.
+Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe.OnSameZPlane` eredményével (a küszöb ellenőrzéséhez).
+
+### Task 5: Kamera és helyben forgás
+- Prefix `App.SetPlayer(player, ref cameraFocus)`: ha `player` az automatikusan megszállt slig, `cameraFocus = false`. Az irányítás átadása (a metódus többi része) változatlan.
+- Siker után a sligen `ApplySelfMotionDelta = false`. Visszaállítás `true`-ra: `ControllableCharacter.EndPossession` az adott sligen, a gömb következő `Reinit`-je, és ha a slig meghal vagy eltűnik. Mentett állapotba nem kerülhet maradandó változás.
+- Kézi gömbbel megszállt sligen egyik sem alkalmazható.
+
+### Task 6: Diagnosztika a két elutasításhoz
+`POSSESS gave up` előtt jelöltenként egy sor: a slig állapota és agya, `IsPossessed`, aktivitás, ütközői (típus, réteg, trigger, bekapcsolt), és hogy a mod saját `Physics.OverlapSphere` vizsgálata a keresés helyén megtalálja-e a sliget. Ez **csak naplóz**; a checkpoint utáni és a távoli slig elutasításának javítása a napló alapján, külön lépés.
+
+### Task 7: Játékpróba
+(a) háttérbeli slig: kamera Abe nézetében, forgás/célzás/lövés, nem esik le, kilépés után Abe normálisan mozog; (b) fő síkbeli slig a képen: kézi gömb, a megszállt slig járni tud, kamera a megszokott; (c) checkpoint után újra ugyanaz a háttérbeli slig; (d) nagyon távoli mesterlövész; (e) mod nélküli betöltés.

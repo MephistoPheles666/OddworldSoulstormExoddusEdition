@@ -22,6 +22,14 @@ Az eredeti Oddysee és Exoddus néhány mechanikája hiányzik a Soulstormból, 
 - *(A tervíró döntése)* Ha a sorrend miatt egy pálya elakadhat (nem lehet megszabadulni a látható sligtől, de a kántálásra másért szükség van), egyeztetni kell.
 - **Repülő sligek (`FlyingSlig`): a mod nem változtat rajtuk**, sem a megszállásukon, sem a lövésükön. Szinte kivétel nélkül a fő síkban vannak, és a fegyverük nem alkalmas más platformra lőni. A célpontválasztásban sem számítanak. A megszállásuk úgy marad, ahogy az eredeti Soulstormban.
 
+**Módosítás a 2026-11-30-i játékpróbák után (a megrendelő kérése; felülírja az ellentmondó fenti pontokat):**
+- Az automatikus átugrás **csak akkor** történik, ha a képernyőn **kizárólag háttérben lévő** slig látszik. Ha a fő síkban is látszik gyalogos slig, a kántálás a megszokott, irányított gömböt adja. Az azonnali (repülés nélküli) átugrás megfelel.
+- Automatikusan megszállt (háttérbeli) slignél **a kamera Abe nézetében marad**: a távoli sliget kívülről, messziről látni.
+- Az ilyen sliggel **csak forogni lehet** (és célozni, lőni); oldalra járni nem, mert a platformján kívül nincs pálya, és leesik. *(A tervíró döntése: ez minden háttérbeli sligre vonatkozik.)*
+- A nagyon távoli (mesterlövész) sligek is legyenek megszállhatók.
+- Checkpoint visszatöltése után ugyanaz a slig újra megszállható.
+- *(A tervíró döntése)* „Háttérben” = a kamera irányában mérve legalább 8 egységgel mélyebben vagy előrébb áll, mint Abe. A küszöb a próbák alapján hangolható.
+
 ### 2. Lövés a háttér platformról
 Referencia a megrendelő emlékezete alapján (régi PS1-es játék, sok ilyen rész a barracks/comm tower pályán). Webes keresés ezt a részletet sem megerősíteni, sem cáfolni nem tudta, ezért a leírás a mérvadó.
 - A háttérben lévő megszállt slig **a kamera felé fordulva** lő előre. Ugyanazzal a tűzgombbal, mint máskor; külön célzási mód nincs.
