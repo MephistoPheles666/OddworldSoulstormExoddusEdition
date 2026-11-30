@@ -85,3 +85,7 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 ## Harmadik–negyedik játékpróba (megrendelő)
 „Minden a terv szerint működik”: az egy lenyomásos műveletek és a pattanó tárgyakkal történő aknarobbantás is. A naplóban 0 funkcióhiba. Külön nem lett visszaigazolva: sliglövés okozta aknarobbanás, fal mögötti akna, F10.
 **Még mindig hiányzik:** gyalogos (`PantsSlig`) slig megszállása a naplókban (0 eset) — az 5. fázishoz kell.
+
+## Gyalogos slig megszállása (`session-20261130-231824.log`) — igazolt
+`ChantEnter` → ~1 mp → `PossessionJumpingBall.Reinit(Abe)` → (játékos irányít) → `ControllableCharacter.Possessed` **a `PantsSlig`-en** (52,46 s) → `MoveToTargetEnter`. Kilépés (67,36 s): `EndPossession` a sligen → `PossessionEnded` → a gömb visszaindul. Kódból: a keresés `Physics.OverlapSphereNonAlloc` a `PlayerExecute`-ban.
+A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a megrendelő visszaigazolta.
