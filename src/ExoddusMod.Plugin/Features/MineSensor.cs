@@ -46,7 +46,12 @@ namespace ExoddusMod.Plugin.Features
                     continue;
                 }
 
-                var blocker = Blocker(from, new Vector3(closest.X, closest.Y, closest.Z), target.Mine, flyingObject);
+                string blocker = null;
+                foreach (var leg in Sweep.SightLegs(ToNumerics(from), closest, ToNumerics(centre)))
+                {
+                    blocker = Blocker(ToUnity(leg.From), ToUnity(leg.To), target.Mine, flyingObject);
+                    if (blocker != null) break;
+                }
                 if (blocker != null)
                 {
                     NearMiss(target, flyingObject, distance, $"blocked by {blocker}");
@@ -103,7 +108,8 @@ namespace ExoddusMod.Plugin.Features
                 }
                 target.Radius = MineRules.HitRadius(modelRadius);
                 Targets.Add(target);
-                if (Described.Add(mine.GetInstanceID())) Describe(target, modelRadius);
+                // Twice at most: renderers are often off at first, and the real size is only measurable later.
+                if (Described.Add(mine.GetInstanceID() * 2 + (modelRadius > 0f ? 1 : 0))) Describe(target, modelRadius);
             }
         }
 
@@ -155,5 +161,7 @@ namespace ExoddusMod.Plugin.Features
         }
 
         private static NumericsVector ToNumerics(Vector3 v) => new NumericsVector(v.x, v.y, v.z);
+
+        private static Vector3 ToUnity(NumericsVector v) => new Vector3(v.X, v.Y, v.Z);
     }
 }

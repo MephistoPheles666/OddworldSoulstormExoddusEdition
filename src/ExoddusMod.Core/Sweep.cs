@@ -6,6 +6,13 @@ namespace ExoddusMod.Core
     public static class Sweep
     {
         /// <summary>
+        /// The stretches that must be free of walls for a hit to count: the flight up to its closest point, and
+        /// from there on to the mine itself. Without the second, a mine behind a thin wall would go off.
+        /// </summary>
+        public static (Vector3 From, Vector3 To)[] SightLegs(Vector3 from, Vector3 closest, Vector3 center)
+            => new[] { (from, closest), (closest, center) };
+
+        /// <summary>
         /// Does a straight stretch of flight pass within <paramref name="radius"/> of a point?
         /// Gives back the closest point of the flight and how far it is from the centre.
         /// </summary>

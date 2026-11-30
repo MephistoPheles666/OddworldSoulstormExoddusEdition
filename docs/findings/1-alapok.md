@@ -72,6 +72,12 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 **Megrendelő:** az átugrás és a dobott tárgyas aknarobbantás „remekül működött”.
 **Napló:** 0 funkcióhiba. Robbanás dobott tárgytól: BouncyBreaker (2), Flare, JawBreaker, Rock, SmokeScreen, WaterBottle. A mellément dobások legkisebb rögzített távolsága 1,19 volt (találati sugár 0,75). Soha át nem ugorhatóra jelölt átvezető (`CutsceneHandler_Intro`, `NeverAllow`) megnyílt.
 **Az átrepülés oka igazolva:** az akna egyetlen szilárd ütközője egy 0,8 átmérőjű gömb (`Coin Collision`, 27-es réteg); a 13-as rétegű kapszula trigger.
-**Nem a tervezett módon működik:** a modellméret mérése mind a 38 aknánál 0-t adott (a mérés pillanatában nincs bekapcsolt mesh renderer), így a középpont az akna gyökérpontja, a sugár pedig mindig a 0,75-ös alsó érték. A viselkedés megfelelő, a mérő kód viszont hatástalan.
+**Találati sugár (javítva a kódátnézés után; a korábbi „mindig 0,75” állítás téves volt):** a `MINE geometry` sorok csak az első mérést rögzítették, amikor a renderelők még ki voltak kapcsolva (0 → 0,75). A `MINE miss` sorok szerint játék közben a sugár **1,09–1,32**; a legkisebb ráhagyás, amellyel egy dobás elkerülte az aknát, 0,02. Kikapcsolt renderelőknél a sugár 0,75-re, a középpont a gyökérpontra esik vissza. A geometria most akkor is naplózódik, amikor a modell először mérhető.
 **Nincs igazolva:** aknarobbanás sliglövéstől (nincs `by shot` bejegyzés); fal mögötti akna.
 **Új adat a 6. fázishoz:** `PantsSlig.GoToShootZ`, `ShootZIdleEnter`, `ShootZFireEnter` hívások rögzültek.
+
+**Mod nélküli betöltés:** a megrendelő a moddal játszott mentést `enabled = false` mellett betöltötte, játszható.
+
+**A kódátnézés után javítva, játékban még nem ellenőrizve:** egy lenyomás egy jelenetet ugrik át (`SkipLatch`: a lenyomott Space mellett induló jelenet felengedésig zárva); a fal-ellenőrzés az akna középpontjáig is vizsgál; a megosztott kód ellenőrzése a funkcióhookokra is kiterjed (53 célpont, 0 veszélyes).
+
+**Nyitott:** sliglövés okozta aknarobbanás; fal mögötti akna; a stáblista (`CreditsScreen` nem `Movie` és nem `CutsceneHandler`) és a nem átugorható induló logók lefedettsége; csak egyetlen „soha nem átugorható” átvezető van kipróbálva.

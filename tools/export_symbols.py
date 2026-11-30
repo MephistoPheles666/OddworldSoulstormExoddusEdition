@@ -2,7 +2,7 @@
 import os, pathlib, struct, sys
 HERE = pathlib.Path(__file__).resolve().parent
 ns = {"__file__": str(HERE / "shared_code.py")}
-exec((HERE / "shared_code.py").read_text(encoding="utf8").split("# Only active lines")[0], ns)
+exec((HERE / "shared_code.py").read_text(encoding="utf8").split("sys.path.insert(0, str(HERE))")[0], ns)
 types, u64, off, pe = ns["types"], ns["u64"], ns["off"], ns["pe"]
 METADATA_REGISTRATION = 0x1823159D0  # "metareg" in BepInEx's first-launch log
 count, table = u64(METADATA_REGISTRATION + 80), u64(METADATA_REGISTRATION + 88)

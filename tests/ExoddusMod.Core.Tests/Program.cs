@@ -106,5 +106,29 @@ Check(MineRules.HitRadius(0.9f) == 0.9f + MineRules.ObjectMargin);
 Check(MineRules.HitRadius(0.05f) == MineRules.MinRadius + MineRules.ObjectMargin);   // bad measurement
 Check(MineRules.HitRadius(40f) == MineRules.MaxRadius + MineRules.ObjectMargin);     // a stray effect inflating bounds
 
+// SkipLatch_OnePressSkipsOnlyOneScene
+{
+    var latch = new SkipLatch();
+    Check(latch.MayOpen("movie", skipKeyDown: false));          // key up when the scene starts
+    Check(latch.MayOpen("movie", true));                        // pressing now skips it
+    Check(!latch.MayOpen("cutscene:7", true));                  // still the same press: next scene stays closed
+    Check(!latch.MayOpen("cutscene:7", true));
+    Check(latch.MayOpen("cutscene:7", false));                  // released
+    Check(latch.MayOpen("cutscene:7", true));                   // a new press works
+}
+// SkipLatch_ASceneThatRunsAgainStartsFresh
+{
+    var latch = new SkipLatch();
+    Check(latch.MayOpen("movie", false));
+    latch.Forget("movie");                                      // the next movie reuses the same player
+    Check(!latch.MayOpen("movie", true));
+}
+
+// Sweep_SightMustBeClearAlongTheFlightAndOnToTheMine
+{
+    var from = new System.Numerics.Vector3(0, 1, 0); var closest = new System.Numerics.Vector3(5, 1, 0); var mine = new System.Numerics.Vector3(5, 0, 0);
+    Check(Sweep.SightLegs(from, closest, mine).SequenceEqual(new[] { (from, closest), (closest, mine) }));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

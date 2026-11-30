@@ -87,10 +87,10 @@ for index, t in enumerate(types):
             by_address[address].append(full)
             address_of[full].append(address)
 
-probe_file = HERE.parent / "src" / "ExoddusMod.Plugin" / "probes.txt"
-# Only active lines count: a commented-out hook cannot hurt.
-targets = [l.strip() for l in probe_file.read_text(encoding="utf8").splitlines()
-           if re.match(r"[A-Z]\w*(\.\w+)+$", l.strip())]
+sys.path.insert(0, str(HERE))  # the script runs with -I, which leaves its own folder off the path
+from hook_targets import collect
+
+targets = collect(HERE.parent / "src" / "ExoddusMod.Plugin")
 problems = 0
 for target in targets:
     if target not in address_of:

@@ -24,7 +24,7 @@
 Következtetés a visszafejtett hívásokból; a játékban még nincs igazolva.
 - `CutsceneHandler.EnterCutscene` az `allowSkip` értékét a `skipMode` és az `alreadyWatched` alapján állítja be. `OddUpdate` csak `allowSkip` mellett figyeli a gombot, majd maga végzi a teljes átugrást. A jelenet végén `allowSkip=false`, `ending=true`.
 - `Movie.onPrepareCompleted`: `mSkippable = mWillBeSkippable`. `Movie.Update` `mSkippable` mellett maga mutatja a jelzést és a töltőcsíkot, a `HoldToSkipTimeLength` letelte után `Stop()`.
-- `Explosive.StartChainExplosion()` időzítőt indít, majd `OddUpdate` robbant (virtuális `Explode`). **Nincs benne ismétlés elleni védelem:** minden hívás újraindítja az időzítőt, ezért `m_bChainExplosionHappening` mellett nem szabad újra hívni.
+- `Explosive.StartChainExplosion()` időzítőt indít, majd `OddUpdate` robbant (virtuális `Explode`). **Helyesbítés:** a függvény ismétlés ellen véd (`m_bChainExplosionHappening` mellett azonnal visszatér); a korábbi ellenkező állítás téves volt. A `MineRules.ShouldDetonate` ellenőrzés ráadás.
 - `ThrowablePickup.HandleEnvironmentHitV2(Transform hitTransform, Vector3, Vector3)` eltalált aknánál is meghívódik (naplóval igazolt).
 
 ## Review Focus
