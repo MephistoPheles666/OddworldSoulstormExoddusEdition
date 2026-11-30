@@ -38,5 +38,14 @@ namespace ExoddusMod.Core
         }
 
         public void Stop() => _order = null;
+
+        /// <summary>A new ball counts a delay down first and does not look for anything until it is below zero.</summary>
+        public static bool BallIsSearching(float activationDelay) => activationDelay < 0f;
+
+        /// <summary>
+        /// The target for this frame of the ball. While the ball is not searching yet this is null and no target's
+        /// turn is used up; check <see cref="Active"/> to tell that apart from having given up.
+        /// </summary>
+        public int? TargetFor(float activationDelay) => BallIsSearching(activationDelay) ? NextFrame() : null;
     }
 }

@@ -100,7 +100,10 @@ namespace ExoddusMod.Plugin.Features
             {
                 if (!Attempt.Active || _ball == null || __instance.GetInstanceID() != _ball.GetInstanceID()) return;
 
-                var next = Attempt.NextFrame();
+                // A new ball waits half a second before it searches at all; the mod waits with it, and only moves
+                // the ball once the game will actually look around.
+                var next = Attempt.TargetFor(__instance.activationDelay);
+                if (next == null && Attempt.Active) return;
                 if (next == null)
                 {
                     // Nothing accepted the ball: the player gets it back where it started, as in the unmodded game.
@@ -179,6 +182,8 @@ namespace ExoddusMod.Plugin.Features
             var centre = Centre(slig);
             text.AppendFormat(CultureInfo.InvariantCulture, "POSSESS refused {0}: state={1}, brain={2}, possessed={3}, active={4}, layer={5};",
                 slig.gameObject.name, slig.State, slig.Brain, slig.IsPossessed, slig.isActiveAndEnabled, slig.gameObject.layer);
+            // The three things the game's own search refuses a slig for (read from its code).
+            text.Append($" bound={slig.m_isBinded}, helmet={slig.equippedHelmetType}, knockedOutForever={slig.m_KnockedOutForever};");
             foreach (var collider in slig.GetComponentsInChildren<Collider>(true))
             {
                 text.AppendFormat(CultureInfo.InvariantCulture, " [{0} {1} layer={2} trigger={3} on={4}]",

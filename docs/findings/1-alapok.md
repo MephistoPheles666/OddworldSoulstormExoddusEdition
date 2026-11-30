@@ -103,3 +103,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Háttérben lévő slig** (`Sniper (3)`, z=-290,5; Abe z=-315,5): `POSSESS ok` (107,3 s); ezután öt lövés `Abe` frakcióval (113–117 s) — következtetés: a megrendelő irányította és lőtt vele.
 - Mesterlövész tehát megszállható. A kb. 143 egység mélyen lévő `Sniper (29)` és `(4)` egyszer sem fogadta el a gömböt (az ok ismeretlen: lehet díszlet/forgatókönyv szerinti slig).
 - **Tisztázandó:** a `Sniper (3)`-ból való kilépés (`EndPossession`/`PossessionEnded`) nincs a naplóban, és a 135 s utáni négy kísérlet ugyanarra a sligre sikertelen volt (`gave up`).
+
+## 5. fázis, 3. próba (`session-20261130-234802.log`) és a gyökérok
+**Próba:** egyetlen háttérslig sem volt megszállható; a gömb felment és eltűnt, illetve visszakerült Abe fölé. A fő síkbeli slig kézi gömbbel megszállható volt.
+**Gyökérok (gépi kódból igazolt):** `PlayerEnter` `activationDelay = 0,5`-öt állít be; amíg ez nem negatív, `PlayerExecute` nem keres. A mod célpontonként 15 képkockát adott, ez a késleltetés alatt lejárt. (A korábbi siker a harmadik célpontnál, ill. a késleltetés lejárta után történt.)
+**Javítás:** a mod megvárja a keresés kezdetét (`PossessionAttempt.TargetFor`).
+**A játék saját elutasítási feltételei** (a keresés kódjából): `m_isBinded`, `equippedHelmetType == Suppressor (2)`, `m_KnockedOutForever`. A diagnosztika mostantól naplózza őket. Az `AttackingZ` állapot szerepét a kódban nem találtuk.

@@ -254,5 +254,19 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
     Check(PossessionMode.AutoTargets(20f, new[] { At(21f), At(60f) }, new[] { 1 }).SequenceEqual(new[] { 1 }));
 }
 
+// PossessionAttempt_NoTargetLosesItsTurnBeforeTheBallStartsSearching
+{
+    // The game's new ball counts a 0.5 s delay down and does not search at all until it is below zero.
+    Check(!PossessionAttempt.BallIsSearching(0.5f));
+    Check(!PossessionAttempt.BallIsSearching(0f));
+    Check(PossessionAttempt.BallIsSearching(-0.001f));
+    var a = new PossessionAttempt(1);
+    a.Start(new[] { 3 });
+    for (var delay = 0.5f; !PossessionAttempt.BallIsSearching(delay); delay -= 0.1f)
+        Check(a.TargetFor(delay) == null && a.Active);              // waiting costs the target nothing
+    Check(a.TargetFor(-0.1f) == 3);
+    Check(a.TargetFor(-0.2f) == null && !a.Active);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
