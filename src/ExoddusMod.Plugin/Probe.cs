@@ -7,6 +7,7 @@ using System.Reflection;
 using BepInEx.Logging;
 using ExoddusMod.Core;
 using HarmonyLib;
+using Il2CppInterop.Runtime.InteropTypes;
 
 namespace ExoddusMod.Plugin
 {
@@ -17,10 +18,12 @@ namespace ExoddusMod.Plugin
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         private static readonly object Sync = new object();
         private static ManualLogSource _log;
+        private static SessionLog _session;
 
-        public static void Install(Harmony harmony, IReadOnlyList<ProbeTarget> targets, ManualLogSource log)
+        public static void Install(Harmony harmony, IReadOnlyList<ProbeTarget> targets, ManualLogSource log, SessionLog session)
         {
             _log = log;
+            _session = session;
             var prefix = new HarmonyMethod(typeof(Probe).GetMethod(nameof(Prefix), BindingFlags.Static | BindingFlags.NonPublic));
             var gameAssembly = typeof(global::FlyingMine).Assembly;
             var hooked = 0;
@@ -42,7 +45,7 @@ namespace ExoddusMod.Plugin
                     if (methods.Length == 0) { log.LogWarning($"Probe skipped, method not found: {name}"); continue; }
 
                     // Logged before patching: if patching crashes the game, the last line names the culprit.
-                    log.LogInfo($"Hooking {name} ({methods.Length})");
+                    Note($"Hooking {name} ({methods.Length})");
                     var patched = 0;
                     foreach (var method in methods)
                     {
@@ -57,7 +60,14 @@ namespace ExoddusMod.Plugin
                 }
             }
 
-            log.LogInfo($"hooked {hooked}/{targets.Count}");
+            Note($"hooked {hooked}/{targets.Count}");
+        }
+
+        /// <summary>Writes to the BepInEx log (overwritten every launch) and to this session's own file.</summary>
+        public static void Note(string line)
+        {
+            _log?.LogInfo(line);
+            _session?.WriteLine(line);
         }
 
         // Must never change the game: no ref parameters, no return value, every exception swallowed.
@@ -67,22 +77,32 @@ namespace ExoddusMod.Plugin
             {
                 var name = $"{__originalMethod.DeclaringType?.Name}.{__originalMethod.Name}";
                 var now = Clock.Elapsed.TotalSeconds;
+                var instance = Describe(__instance);
+                var first = __args == null || __args.Length == 0 ? "" : Describe(__args[0]);
+                var key = ProbeKey.For(name, __originalMethod.GetParameters().Length, instance, first);
                 int suppressed;
                 lock (Sync)
                 {
-                    var key = $"{name}/{__originalMethod.GetParameters().Length}";
                     if (!Gate.ShouldLog(key, now, out suppressed)) return;
                 }
 
                 var args = __args == null ? "" : string.Join(", ", __args.Select(Describe));
-                _log.LogInfo(string.Format(CultureInfo.InvariantCulture, "PROBE {0:F2} {1} obj={2} args=[{3}] (+{4})",
-                    now, name, Describe(__instance), args, suppressed));
+                Note(string.Format(CultureInfo.InvariantCulture, "PROBE {0:F2} {1} obj={2} args=[{3}] (+{4})",
+                    now, name, instance, args, suppressed));
             }
             catch (Exception e)
             {
                 try { _log.LogWarning($"Probe logging error: {e.GetType().Name}: {e.Message}"); }
                 catch { /* logging must not take the game down */ }
             }
+        }
+
+        // Position matters for the findings: it tells background and foreground platforms apart.
+        private static string DescribeComponent(UnityEngine.Component component)
+        {
+            var p = component.transform.position;
+            return string.Format(CultureInfo.InvariantCulture, "{0}:{1}@({2:F1},{3:F1},{4:F1})",
+                component.GetIl2CppType().Name, component.gameObject.name, p.x, p.y, p.z);
         }
 
         private static string Describe(object value)
@@ -96,14 +116,15 @@ namespace ExoddusMod.Plugin
                     case global::TakeDamageMessage damage:
                         return $"{value.GetType().Name}(damage={damage.Type}, shootZ={damage.IsShootZ})";
                     case UnityEngine.Component component:
-                        // Position matters for the findings: it tells background and foreground platforms apart.
-                        var p = component.transform.position;
-                        return string.Format(CultureInfo.InvariantCulture, "{0}:{1}@({2:F1},{3:F1},{4:F1})",
-                            value.GetType().Name, component.gameObject.name, p.x, p.y, p.z);
+                        return DescribeComponent(component);
                     case UnityEngine.Vector3 v:
                         return string.Format(CultureInfo.InvariantCulture, "({0:F2},{1:F2},{2:F2})", v.x, v.y, v.z);
                     case string or bool or int or float or double or Enum:
                         return Convert.ToString(value, CultureInfo.InvariantCulture);
+                    case Il2CppObjectBase proxy:
+                        // Interface-typed values (IDamageReceiver and the like): look up what is really behind them.
+                        var behind = proxy.TryCast<UnityEngine.Component>();
+                        return behind == null ? value.GetType().Name : DescribeComponent(behind);
                     default:
                         return value.GetType().Name;
                 }

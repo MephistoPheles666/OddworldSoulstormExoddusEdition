@@ -37,5 +37,41 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(ProbeList.TypeNameCandidates("A.B.C").SequenceEqual(new[] { "A.B.C", "A.B+C", "A+B+C" }));
 }
 
+// SessionLog_OneFilePerSessionNeverOverwritten
+{
+    var dir = Path.Combine(Path.GetTempPath(), "exoddus-test-" + Guid.NewGuid().ToString("N"));
+    var when = new DateTime(2026, 11, 30, 21, 5, 9);
+    string first, second;
+    using (var a = SessionLog.Create(dir, when))
+    {
+        first = a.Path;
+        a.WriteLine("one");
+        // Readable while still open and unflushed by the caller: a game crash must not lose lines.
+        using var reader = new StreamReader(new FileStream(first, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        Check(reader.ReadToEnd().Trim() == "one");
+    }
+    using (var b = SessionLog.Create(dir, when)) { second = b.Path; b.WriteLine("two"); }
+    Check(Path.GetFileName(first) == "session-20261130-210509.log");
+    Check(Path.GetFileName(second) == "session-20261130-210509-2.log");
+    Check(File.ReadAllText(first).Trim() == "one");
+    Directory.Delete(dir, true);
+}
+
+// ProbeKey_IgnoresPositionAndInstanceNumber_ButSeparatesReceivers
+{
+    var a = ProbeKey.For("Projectile.HandleHit", 1, "Projectile:Bullet(Clone)@(-1.0,2.0,3.0)", "Greeter:Greeter (3)@(1.0,1.0,1.0)");
+    var same = ProbeKey.For("Projectile.HandleHit", 1, "Projectile:Bullet(Clone)@(9.0,9.0,9.0)", "Greeter:Greeter (7)@(5.0,5.0,5.0)");
+    var other = ProbeKey.For("Projectile.HandleHit", 1, "Projectile:Bullet(Clone)@(9.0,9.0,9.0)", "ChantSuppressor:Orb@(5.0,5.0,5.0)");
+    Check(a == same);
+    Check(a != other);
+    Check(ProbeKey.For("M", 1, "x", "y") != ProbeKey.For("M", 2, "x", "y"));
+}
+
+// TestItems_SkipsPlaceholdersAndStoryItems
+{
+    var picked = TestItems.Select(new[] { "None", "Rock", "KeyA", "KeyI", "Quarma", "Shrykull", "EmptyHanded", "ItemTypeCount", "StunMine", "Kevlar" });
+    Check(picked.SequenceEqual(new[] { "Rock", "StunMine", "Kevlar" }));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

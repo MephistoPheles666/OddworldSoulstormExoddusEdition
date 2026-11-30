@@ -17,12 +17,42 @@ namespace ExoddusMod.Plugin
         public override void Load()
         {
             Log.LogInfo($"{Name} {Version} loaded");
-            InstallProbes();
+            var folder = Path.GetDirectoryName(typeof(ExoddusPlugin).Assembly.Location) ?? "";
+            var session = OpenSessionLog(folder);
+            InstallProbes(folder, session);
+            InstallTestKeys();
         }
 
-        private void InstallProbes()
+        private SessionLog OpenSessionLog(string folder)
         {
-            var path = Path.Combine(Path.GetDirectoryName(typeof(ExoddusPlugin).Assembly.Location) ?? "", "probes.txt");
+            try
+            {
+                var session = SessionLog.Create(Path.Combine(folder, "logs"), DateTime.Now);
+                Log.LogInfo($"Session log: {session.Path}");
+                return session;
+            }
+            catch (Exception e)
+            {
+                Log.LogWarning($"No session log: {e.Message}");
+                return null;
+            }
+        }
+
+        private void InstallTestKeys()
+        {
+            try
+            {
+                AddComponent<TestKeys>();
+            }
+            catch (Exception e)
+            {
+                Log.LogError($"Test keys unavailable: {e}");
+            }
+        }
+
+        private void InstallProbes(string folder, SessionLog session)
+        {
+            var path = Path.Combine(folder, "probes.txt");
             if (!File.Exists(path))
             {
                 Log.LogWarning($"No probe list: {path}");
@@ -32,7 +62,7 @@ namespace ExoddusMod.Plugin
             try
             {
                 var targets = ProbeList.Parse(File.ReadAllLines(path), Log.LogWarning);
-                Probe.Install(new Harmony(Guid), targets, Log);
+                Probe.Install(new Harmony(Guid), targets, Log, session);
             }
             catch (Exception e)
             {

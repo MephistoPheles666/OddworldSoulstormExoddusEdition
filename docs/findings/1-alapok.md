@@ -1,0 +1,48 @@
+# 1. fázis: felderítési jelentés (részleges)
+
+Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes.log`, `logs/crash-1*.log`, a megrendelő játékbeli megfigyelései. A hookok hívásokat látnak, a függvények belsejét nem. A napló ritkít.
+
+## Repülő aknák
+**Igazolt**
+- Fizzy Pop és Fizzy Pow robbantja őket: `Explosion.Explode` (FizzyPop/FizzyPow) → 0,15–0,7 mp múlva `FlyingMine.Explode`. A szomszédos aknák láncban követik (172 s, 183 s, 241 s).
+- A vizes palack **eltalálja** az aknát, de nem robbantja: `ThrowablePickup.HandleEnvironmentHitV2`, első argumentuma `GPI_Mine_Flying (5)` (213, 215, 217 s). A megrendelő szerint a Fizzy Pop/Pow-on kívül semmi nem robbantja.
+
+**Javasolt megoldás:** a `ThrowablePickup.HandleEnvironmentHitV2` után, ha az eltalált objektum szülőláncában `FlyingMine` van, a `FlyingMine.Explode` meghívása. Nyitott: milyen `ExplosiveParams` kell; a golyótalálat (`Projectile`) érzékeli-e az aknát, mert aknára adott slig-lövés még nincs a naplóban; elég-e a V2 útvonal minden tárgyhoz.
+
+## Zapper orb és Greeter
+**Igazolt**
+- A naplózott orb osztálya `Chantelle` (`security_orb`), amely a `ChantSuppressor`-ból származik. A `ChantSuppressor`, a `ProximitySuppressor` és a `FlyingMine` közös őse az `Explosive`.
+- Kántáláskor: `Abe.ChantEnter` → `DoAlertZap` → `Abe.ChantExit` (482–483 s).
+- Három Fizzy Pow robbant (444–453 s) a `(32.1, -64.7, -14.5)` ponton; az orb gyökérpontja `(28.6, -63.7, -11.0)`. A megrendelő szerint a tárgy átrepül az orbon. A találati naplóban az eltalált objektum `Mesh`, nem az orb. `ChantSuppressor.ReceiveDamage`/`TakeDamageEvent` hívás nem volt, de a `Chantelle` saját változata ekkor még nem volt hookolva.
+- `Greeter.ReceiveDamage` törzse üres (gépi kód: `ret 0`), és 2642 függvénnyel osztozik a címén. **Nem hookolható.**
+
+**Feltételezés:** az orbnak nincs a dobott tárgyakat megfogó ütközője a játéksíkban. A mélységkülönbség (3,5 egység) oka lehet, de a gyökérpont nem feltétlenül a látható gömb közepe.
+
+**Nyitott:** reagál-e a `Chantelle.ReceiveDamage` robbanásra vagy lövésre; mekkora az orb és a Greeter találati területe; az `Explosive` ős `Explode` útja használható-e az orb elpusztítására.
+
+## Megszállás
+**Igazolt:** `Abe.ChantEnter` → kb. 1 mp → `PossessionJumpingBall.Reinit(Abe)` és `ControllableCharacter.Possessed` (a gömb kapja az irányítást). Visszatéréskor `EndBallPossession` → `EndPossession` → `Abe.PossessionEnded`.
+
+**Hiányzik:** sikeres slig-megszállás nincs a naplóban (`PossessableInit` nem hívódott), ezért a célpont átvételének lépése még ismeretlen.
+
+## Lövés a háttérből
+**Hiányzik:** `ShootZ*` hívás nem volt; csak `ShootingSlig.AimAndShoot` és `PantsSlig.ShootGunEnter`.
+
+## Átvezetők
+**Igazolt**
+- Videó: `Movie.Play("SS_NewspaperIntro", skippable=True)` → `Stop`/`Shutdown`.
+- Játékmotoros átvezető: `CutsceneHandler.Play` → `EnterCutscene` → … → `ExitCutscene` (`CutsceneHandler_Intro`, 23 s; `CutsceneHandler_Trellis_10_Intro`, 52 s). A megrendelő szerint átugrási lehetőség meg sem jelent; `Skip*` hívás nem volt.
+
+**Javasolt megoldás:** a `CutsceneHandler` futása közben a Space nyomva tartásának figyelése, majd a játék saját átugró függvényének meghívása. Nyitott: `SkipCutscene` vagy `SkipCutsceneWithFade` zárja-e le helyesen a jelenetet egy nem átugorható átvezetőnél (ez csak próbával derül ki).
+
+## Tesztgombok
+- F6: 4 lenyomás, 59 tárgy, 0 hiba.
+- F7–F9: nincs `TESTKEY` bejegyzés, tehát nem lettek lenyomva, vagy a gomb nem ért el a modhoz. Még nem ellenőrzött.
+
+## Még hátravan ebben a fázisban
+1. Sikeres slig-megszállás és háttérben lövő slig naplózása.
+2. F7 ellenőrzése.
+3. Visszafordíthatóság: moddal mentett checkpoint betöltése `enabled = false` mellett.
+
+## Tanulság
+Új hook előtt kötelező: `python -I tools/shared_code.py` (megosztott gépi kódú függvény hookolása összeomlást okozott).

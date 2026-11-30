@@ -1,4 +1,5 @@
 # One Type.Method per line. Lines starting with # are off. Enable one block per play session.
+# All blocks are on for free play. If the game crashes, switch blocks off to find the culprit.
 # Edit the DEPLOYED copy (BepInEx/plugins/ExoddusMod/probes.txt); no rebuild needed.
 
 # 1: akna
@@ -12,49 +13,52 @@ ThrowablePickup.HandleEnvironmentHitV2
 ThrowablePickup.BreakFromImpact
 
 # 2: orb es Greeter
-#ChantSuppressor.ReceiveDamage
-#ChantSuppressor.TakeDamageEvent
-#ChantSuppressor.DoAlertZap
-#ProximitySuppressor.ReceiveDamage
-#ProximitySuppressor.DoAlertZap
-#Greeter.ReceiveDamage
-#Greeter.ZapCharacter
+ChantSuppressor.ReceiveDamage
+ChantSuppressor.TakeDamageEvent
+ChantSuppressor.DoAlertZap
+ProximitySuppressor.ReceiveDamage
+ProximitySuppressor.DoAlertZap
+Chantelle.ReceiveDamage
+Chantelle.TakeDamageEvent
+#Greeter.ReceiveDamage  (UNSAFE: empty method, code shared with 2642 others)
+Greeter.ZapCharacter
 
 # 3: megszallas
-#Abe.ChantEnter
-#Abe.ChantExit
-#Abe.CanUseChant
-#Abe.SetPossessedTarget
-#Abe.StartPossessionTimer
-#Abe.FinishPossession
-#Abe.PossessionEnded
-#PossessionJumpingBall.PossessableInit
-#PossessionJumpingBall.Reinit
-#PossessionJumpingBall.EndBallPossession
-#ControllableCharacter.Possessed
-#ControllableCharacter.EndPossession
-#PantsSlig.WillLeavePossessionRange
+Abe.ChantEnter
+Abe.ChantExit
+Abe.CanUseChant
+Abe.SetPossessedTarget
+Abe.StartPossessionTimer
+Abe.FinishPossession
+Abe.PossessionEnded
+PossessionJumpingBall.PossessableInit
+PossessionJumpingBall.Reinit
+PossessionJumpingBall.EndBallPossession
+PossessionJumpingBall.MoveToTargetEnter
+ControllableCharacter.Possessed
+ControllableCharacter.EndPossession
+PantsSlig.WillLeavePossessionRange
 
 # 4: melysegi loves
-#PantsSlig.GoToShootZ
-#PantsSlig.ShootZIdleEnter
-#PantsSlig.ShootZFireEnter
-#PantsSlig.ShootGunEnter
-#ShootingSlig.AimAndShoot
-#ShootingSlig.ForceImmediateShooting
+PantsSlig.GoToShootZ
+PantsSlig.ShootZIdleEnter
+PantsSlig.ShootZFireEnter
+PantsSlig.ShootGunEnter
+ShootingSlig.AimAndShoot
+ShootingSlig.ForceImmediateShooting
 
 # 5: atvezetok
-#CutsceneHandler.Play
-#CutsceneHandler.EnterCutscene
-#CutsceneHandler.SkipCutscene
-#CutsceneHandler.SkipCutsceneWithFade
-#CutsceneHandler.ExternalSkipCutscene
-#CutsceneHandler.ExitCutscene
-#Movie.Play
-#Movie.Stop
-#Movie.Shutdown
-#PlayMovieHook.PlayMovie
-#PlayMovieHook.MovieFinished
-#PlayMovieQuarmaSequenceHook.PlayEndGameSequenceMovie
-#CreditsScreen.OnShow
-#CreditsScreen.Close
+CutsceneHandler.Play
+CutsceneHandler.EnterCutscene
+CutsceneHandler.SkipCutscene
+CutsceneHandler.SkipCutsceneWithFade
+CutsceneHandler.ExternalSkipCutscene
+CutsceneHandler.ExitCutscene
+Movie.Play
+Movie.Stop
+Movie.Shutdown
+PlayMovieHook.PlayMovie
+#PlayMovieHook.MovieFinished  (UNSAFE: code shared with another method)
+PlayMovieQuarmaSequenceHook.PlayEndGameSequenceMovie
+CreditsScreen.OnShow
+CreditsScreen.Close
