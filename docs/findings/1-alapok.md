@@ -67,3 +67,11 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 **Még hiányzik:** gyalogos (`PantsSlig`) slig sikeres megszállása; háttérben lövő slig; mentés betöltése mod nélkül.
 
 **Greeter öröklési lánca:** `Greeter -> Character -> JAWStateDriven -> JAWStateMachine -> SavableObject -> OddBehaviour -> MonoBehaviour -> Behaviour -> Component -> Object -> Object`
+
+## 2–3. fázis: játékbeli ellenőrzés (`session-20261130-223518.log`)
+**Megrendelő:** az átugrás és a dobott tárgyas aknarobbantás „remekül működött”.
+**Napló:** 0 funkcióhiba. Robbanás dobott tárgytól: BouncyBreaker (2), Flare, JawBreaker, Rock, SmokeScreen, WaterBottle. A mellément dobások legkisebb rögzített távolsága 1,19 volt (találati sugár 0,75). Soha át nem ugorhatóra jelölt átvezető (`CutsceneHandler_Intro`, `NeverAllow`) megnyílt.
+**Az átrepülés oka igazolva:** az akna egyetlen szilárd ütközője egy 0,8 átmérőjű gömb (`Coin Collision`, 27-es réteg); a 13-as rétegű kapszula trigger.
+**Nem a tervezett módon működik:** a modellméret mérése mind a 38 aknánál 0-t adott (a mérés pillanatában nincs bekapcsolt mesh renderer), így a középpont az akna gyökérpontja, a sugár pedig mindig a 0,75-ös alsó érték. A viselkedés megfelelő, a mérő kód viszont hatástalan.
+**Nincs igazolva:** aknarobbanás sliglövéstől (nincs `by shot` bejegyzés); fal mögötti akna.
+**Új adat a 6. fázishoz:** `PantsSlig.GoToShootZ`, `ShootZIdleEnter`, `ShootZFireEnter` hívások rögzültek.
