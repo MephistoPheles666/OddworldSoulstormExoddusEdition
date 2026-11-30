@@ -113,3 +113,8 @@ Robbanástól (3. tábla második sora) az aknák a naplók szerint már most fe
 - [ ] **Step 3 (aknák):** vizes palack, kő, még egy nem robbanó tárgy, Fizzy Pop, sliglövés. Elvárt: mindegyiktől felrobban, kb. 1 mp-en belül; fal mögötti akna lövéstől nem.
 - [ ] **Step 4 (visszafordíthatóság):** moddal átugrott jelenet utáni checkpoint betöltése `doorstop_config.ini` → `enabled = false` mellett. Elvárt: betölt és játszható. Utána vissza `true`.
 - [ ] **Step 5:** Eredmények a jelentésbe; commit: `docs: phase 2-3 verification`.
+
+## Módosítás az első játékpróba után
+**Próba eredménye:** az átugrás működik. Az aknákat a dobott tárgyak többsége átrepülte; a naplóban a játék egy teljes menetben csak 3 aknatalálatot érzékelt (mindhárom felrobbant), a többi tárgy a mögötte lévő felületet találta el.
+**Ok:** `ThrowablePickup.HitDetectionV2` egyetlen vékony sugárral (`Projectile.GetFirstEnvironmentHitWithRaycast` → `Physics.RaycastNonAlloc`) vizsgál. Az akna ütközőjének mérete még nincs lemérve.
+**Javítás:** a 3. feladat `RaycastAll`/`ShotPath` megoldása helyett `MineSensor`: a repülési szakasz távolsága az akna látható modelljének középpontjától (`Sweep`, `MineRules.HitRadius`), dobott tárgyra (`HitDetectionV2` prefix) és lövedékre egyaránt; szilárd, nem-karakter akadály takar. A `ShotPath` törölve. Az aknaméretek és a mellément dobások naplózódnak a hangoláshoz.

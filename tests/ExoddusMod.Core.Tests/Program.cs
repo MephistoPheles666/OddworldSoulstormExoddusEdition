@@ -88,16 +88,23 @@ Check(MineRules.ShouldDetonate(true, false));
 Check(!MineRules.ShouldDetonate(true, true));    // a second hit must not restart the fuse
 Check(!MineRules.ShouldDetonate(false, false));
 
-// ShotPath_FindsTheMineUnlessSomethingSolidIsInFront
+// Sweep_ReachesWhenTheFlightPassesWithinTheRadius
 {
-    static PathHit Hit(float d, HitKind k) => new PathHit(d, k);
-    Check(ShotPath.FirstMine(new[] { Hit(5, HitKind.Mine) }) == 0);
-    Check(ShotPath.FirstMine(new[] { Hit(5, HitKind.Mine), Hit(2, HitKind.Solid) }) == -1);       // behind a wall
-    Check(ShotPath.FirstMine(new[] { Hit(9, HitKind.Solid), Hit(5, HitKind.Mine) }) == 1);        // input is unordered
-    Check(ShotPath.FirstMine(new[] { Hit(1, HitKind.Character), Hit(5, HitKind.Mine) }) == 1);    // the shooter itself
-    Check(ShotPath.FirstMine(new[] { Hit(2, HitKind.Solid) }) == -1);
-    Check(ShotPath.FirstMine(Array.Empty<PathHit>()) == -1);
+    static System.Numerics.Vector3 V(float x, float y, float z = 0) => new(x, y, z);
+    var mine = V(5, 0);
+    Check(Sweep.Reaches(V(0, 0.9f), V(10, 0.9f), mine, 1f, out var closest, out var miss));     // grazes the spikes
+    Check(System.Numerics.Vector3.Distance(closest, V(5, 0.9f)) < 0.001f && Math.Abs(miss - 0.9f) < 0.001f);
+    Check(!Sweep.Reaches(V(0, 1.1f), V(10, 1.1f), mine, 1f, out _, out miss) && Math.Abs(miss - 1.1f) < 0.001f);
+    Check(!Sweep.Reaches(V(0, 0), V(3, 0), mine, 1f, out closest, out _));                     // stops short
+    Check(closest == V(3, 0));
+    Check(Sweep.Reaches(V(0, 0), V(100, 0), mine, 1f, out _, out _));                          // fast: no tunnelling
+    Check(Sweep.Reaches(V(5, 0.5f), V(5, 0.5f), mine, 1f, out _, out _));                      // not moving
+    Check(!Sweep.Reaches(V(0, 0, 3), V(10, 0, 3), mine, 1f, out _, out _));                    // another depth lane
 }
+// MineRules_HitRadiusFollowsTheModelWithinSaneLimits
+Check(MineRules.HitRadius(0.9f) == 0.9f + MineRules.ObjectMargin);
+Check(MineRules.HitRadius(0.05f) == MineRules.MinRadius + MineRules.ObjectMargin);   // bad measurement
+Check(MineRules.HitRadius(40f) == MineRules.MaxRadius + MineRules.ObjectMargin);     // a stray effect inflating bounds
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

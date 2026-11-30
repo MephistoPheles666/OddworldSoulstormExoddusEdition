@@ -15,6 +15,10 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HandleEnvironmentHitV2"),
                 postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterThrownObjectHit)));
 
+            // Most throws slip past the game's thin ray, so each stretch of flight is also checked by the mod.
+            harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HitDetectionV2"),
+                prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeThrownObjectHitTest)));
+
             // Gunfire: the game's own bullet ray is not known to see mines, so each frame's flight is checked here.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "OddUpdate"),
                 prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeBulletMove)),
@@ -37,28 +41,25 @@ namespace ExoddusMod.Plugin.Features
             {
                 if (__state == null) return;
                 var from = __state.Value;
-                var step = __instance.transform.position - from;
-                var length = step.magnitude;
+                var to = __instance.transform.position;
+                var length = (to - from).magnitude;
                 if (length <= 0f || length > LongestFlightPerFrame) return;
 
-                // Triggers are ignored: a mine's large sensing zones must not count as a hit.
-                var found = Physics.RaycastAll(from, step / length, length, ~0, QueryTriggerInteraction.Ignore);
-                if (found == null || found.Length == 0) return;
+                var mine = MineSensor.FindHit(from, to, __instance.transform);
+                if (mine != null) Detonate(mine, "shot");
+            });
+        }
 
-                var hits = new PathHit[found.Length];
-                var mines = new global::FlyingMine[found.Length];
-                for (var i = 0; i < found.Length; i++)
-                {
-                    var collider = found[i].collider;
-                    mines[i] = collider.GetComponentInParent<global::FlyingMine>();
-                    var kind = mines[i] != null ? HitKind.Mine
-                        : collider.GetComponentInParent<global::Character>() != null ? HitKind.Character
-                        : HitKind.Solid;
-                    hits[i] = new PathHit(found[i].distance, kind);
-                }
+        // The game calls this for every stretch of a thrown object's flight, just before its own thin ray test.
+        private static void BeforeThrownObjectHitTest(global::ThrowablePickup __instance, Vector3 startPosition)
+        {
+            Guard.Run(Feature, () =>
+            {
+                var to = __instance.transform.position;
+                if ((to - startPosition).magnitude > LongestFlightPerFrame) return;
 
-                var index = ShotPath.FirstMine(hits);
-                if (index >= 0) Detonate(mines[index], "shot");
+                var mine = MineSensor.FindHit(startPosition, to, __instance.transform);
+                if (mine != null) Detonate(mine, $"thrown {__instance.gameObject.name}");
             });
         }
 
