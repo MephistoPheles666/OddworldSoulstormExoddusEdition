@@ -241,5 +241,18 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
     Check(!a.Active);
 }
 
+// PossessionMode_AutomaticOnlyWhenEverySligOnScreenIsOffAbesLane
+{
+    static ScreenPoint At(float depth) => new(0.5f, 0.5f, depth);
+    var order = new[] { 1, 0 };
+    Check(PossessionMode.AutoTargets(20f, new[] { At(48f), At(60f) }, order).SequenceEqual(order));   // all background
+    Check(PossessionMode.AutoTargets(20f, new[] { At(21f), At(60f) }, order).Count == 0);             // one in Abe's lane: steer
+    Check(PossessionMode.AutoTargets(20f, new[] { At(12f) }, new[] { 0 }).Count == 1);                // well in front counts too
+    Check(PossessionMode.IsOffLane(20f, 28f) && !PossessionMode.IsOffLane(20f, 27.9f));
+    Check(PossessionMode.AutoTargets(20f, new[] { At(21f) }, Array.Empty<int>()).Count == 0);         // nothing visible
+    // a slig that is not visible does not force steering
+    Check(PossessionMode.AutoTargets(20f, new[] { At(21f), At(60f) }, new[] { 1 }).SequenceEqual(new[] { 1 }));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
