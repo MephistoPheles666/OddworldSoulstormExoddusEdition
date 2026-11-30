@@ -46,3 +46,24 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 
 ## Tanulság
 Új hook előtt kötelező: `python -I tools/shared_code.py` (megosztott gépi kódú függvény hookolása összeomlást okozott).
+
+## Kiegészítés: `session-20261130-220716.log` (49 hook, `Chantelle` is)
+
+**Megrendelői megfigyelés:** a slig lövedékei átmennek a zapper orbon; a Greeterre sem a sliglövés, sem Abe robbanó vagy lángoló dobott tárgya nem hat.
+
+**Igazolt a naplóból**
+- A naplóban nincs `Chantelle.ReceiveDamage`/`TakeDamageEvent`, `ChantSuppressor.ReceiveDamage` vagy `ProximitySuppressor.ReceiveDamage` hívás, bár a hookok aktívak voltak.
+- A `Projectile.HandleHit` rögzített fogadói között nincs orb vagy Greeter: `FlyingSlig` (23), `MudokonSlave` (4), `null` (26). A napló ritkít.
+- Két orbfajta látszik: `Chantelle` és `ProximitySuppressor` (utóbbi a Greeterrel együtt jelent meg, közel azonos helyen). Mindkettő a `ChantSuppressor` leszármazottja.
+- `Greeter.ZapCharacter` a megszállógömböt és a `FlyingSlig`-et is eltalálja.
+- Repülő slig megszállása: `ControllableCharacter.Possessed obj=FlyingSlig` (69,92 s), a gömb `MoveToTargetEnter` hívása után. `PossessableInit` hívás nem látszott.
+- F7: két lenyomás (BE, majd KI). A kapcsolás eljut a modhoz; azt, hogy a játékban ténylegesen sebezhetetlenné tesz-e, még nem erősítette meg játékbeli megfigyelés.
+- Ezen a pályán a platform nem az x tengely mentén fut (az x közel állandó, a z változik).
+
+**Következtetés (feltételezés):** a sebzés el sem jut ezekhez a tárgyakhoz, ezért a `ReceiveDamage` átírása önmagában nem elég. A modnak saját találatérzékelés kell (lövedék és robbanás), majd saját pusztítási lépés (esetleg az `Explosive` ős `Explode` útja; a Greeternél külön vizsgálandó, hogy `Explosive`-e).
+
+**Tervezési következmény:** a „mélység” nem azonosítható a világ z tengelyével. A legközelebbi sliget (képernyőn mérve) és a háttérből lövés irányát a kamerához képest kell számolni.
+
+**Még hiányzik:** gyalogos (`PantsSlig`) slig sikeres megszállása; háttérben lövő slig; mentés betöltése mod nélkül.
+
+**Greeter öröklési lánca:** `Greeter -> Character -> JAWStateDriven -> JAWStateMachine -> SavableObject -> OddBehaviour -> MonoBehaviour -> Behaviour -> Component -> Object -> Object`
