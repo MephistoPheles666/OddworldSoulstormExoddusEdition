@@ -275,5 +275,11 @@ Check(CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames));
 Check(!CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames + 1));   // the ball died on the way
 Check(!CameraHold.ShouldHold(false, false, 0));                                   // normal play and steered ball
 
+// StrayRule_LeavesTurningAloneAndOnlyCatchesRealWalking
+Check(!StrayRule.ShouldPullBack(strayed: 1.0f, turning: false));    // the turn animation's own shift (seen in play)
+Check(!StrayRule.ShouldPullBack(50f, turning: true));               // never interrupt a turn: it would be undone
+Check(!StrayRule.ShouldPullBack(StrayRule.Limit, false));
+Check(StrayRule.ShouldPullBack(StrayRule.Limit + 0.1f, false));     // walking off its spot
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

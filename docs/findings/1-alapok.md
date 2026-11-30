@@ -109,3 +109,7 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Gyökérok (gépi kódból igazolt):** `PlayerEnter` `activationDelay = 0,5`-öt állít be; amíg ez nem negatív, `PlayerExecute` nem keres. A mod célpontonként 15 képkockát adott, ez a késleltetés alatt lejárt. (A korábbi siker a harmadik célpontnál, ill. a késleltetés lejárta után történt.)
 **Javítás:** a mod megvárja a keresés kezdetét (`PossessionAttempt.TargetFor`).
 **A játék saját elutasítási feltételei** (a keresés kódjából): `m_isBinded`, `equippedHelmetType == Suppressor (2)`, `m_KnockedOutForever`. A diagnosztika mostantól naplózza őket. Az `AttackingZ` állapot szerepét a kódban nem találtuk.
+
+## 5. fázis, 5. próba (`session-20261201-000017.log`)
+**Működik:** Abe-nézetű kamera; a közeli háttérslig és a nagyon messzi mesterlövész (`Sniper (29)`) is megszállható; a slig nem sétál el és nem esik le.
+**Hiba:** nem lehetett balra fordulni. **Ok (napló + kód):** a biztonsági háló pontosan 1,0 egységnyi elmozdulásnál `Turn` és `Aim` állapotban lépett közbe, és a `Character.Teleport` `EvaluateOrientation`-t hív, ami visszaállítja a nézésirányt. **Javítás:** `StrayRule` — fordulás közben nincs visszahúzás, egyébként 2,5 egység felett. Játékban még nem ellenőrzött.

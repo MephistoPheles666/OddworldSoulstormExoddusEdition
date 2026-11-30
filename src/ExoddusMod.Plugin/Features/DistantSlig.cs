@@ -14,7 +14,6 @@ namespace ExoddusMod.Plugin.Features
     {
         private const string Feature = "AutoPossession";
         private const int UnpossessedFramesBeforeRelease = 30;
-        private const float StrayLimit = 1f;
 
         private static global::PantsSlig _held;
         private static Vector3 _anchor;
@@ -97,7 +96,7 @@ namespace ExoddusMod.Plugin.Features
 
                 // Safety net for any other way of moving (aiming while moving, for one): never let it leave its spot.
                 var strayed = Vector3.Distance(__instance.transform.position, _anchor);
-                if (strayed > StrayLimit)
+                if (StrayRule.ShouldPullBack(strayed, __instance.IsTurning))
                 {
                     Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS pulled back {0} from {1:F1} away (state={2})",
                         __instance.gameObject.name, strayed, __instance.State));
