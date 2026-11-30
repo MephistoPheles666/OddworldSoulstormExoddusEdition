@@ -118,3 +118,8 @@ Robbanástól (3. tábla második sora) az aknák a naplók szerint már most fe
 **Próba eredménye:** az átugrás működik. Az aknákat a dobott tárgyak többsége átrepülte; a naplóban a játék egy teljes menetben csak 3 aknatalálatot érzékelt (mindhárom felrobbant), a többi tárgy a mögötte lévő felületet találta el.
 **Ok:** `ThrowablePickup.HitDetectionV2` egyetlen vékony sugárral (`Projectile.GetFirstEnvironmentHitWithRaycast` → `Physics.RaycastNonAlloc`) vizsgál. Az akna ütközőjének mérete még nincs lemérve.
 **Javítás:** a 3. feladat `RaycastAll`/`ShotPath` megoldása helyett `MineSensor`: a repülési szakasz távolsága az akna látható modelljének középpontjától (`Sweep`, `MineRules.HitRadius`), dobott tárgyra (`HitDetectionV2` prefix) és lövedékre egyaránt; szilárd, nem-karakter akadály takar. A `ShotPath` törölve. Az aknaméretek és a mellément dobások naplózódnak a hangoláshoz.
+
+## Módosítás a második játékpróba után
+**Próba eredménye:** a találatok működnek, de a robbanás késik, a tárgy pedig átrepül az aknán.
+**Ok:** a mod a láncrobbanás indítóját (`StartChainExplosion`) hívta, amely véletlen ideig vár; a lejáratkor az `Explosive.OddUpdate` csak `Explode(new ExplosiveParams(m_damage, true))`-t hív. A saját találatérzékelés a tárgynak nem jelzett, ezért az repült tovább.
+**Javítás:** közvetlen találatnál azonnali `Explode`, ugyanazokkal a paraméterekkel, a robbanás idejére felhúzott `m_bChainExplosionHappening` jelzővel. A dobott tárgy a becsapódási ponton (`Sweep.EntryPoint`) a játék saját `HandleEnvironmentHitV2` kezelését kapja, és a játék további röptetése abban a lépésben elmarad. Az aknák egymás közti láncrobbanása változatlan.

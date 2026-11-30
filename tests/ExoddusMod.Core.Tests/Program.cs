@@ -130,5 +130,18 @@ Check(MineRules.HitRadius(40f) == MineRules.MaxRadius + MineRules.ObjectMargin);
     Check(Sweep.SightLegs(from, closest, mine).SequenceEqual(new[] { (from, closest), (closest, mine) }));
 }
 
+// Sweep_EntryPointIsWhereTheFlightFirstTouches
+{
+    static System.Numerics.Vector3 V(float x, float y) => new(x, y, 0);
+    static bool Near(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => System.Numerics.Vector3.Distance(a, b) < 0.001f;
+    var mine = V(5, 0);
+    Check(Near(Sweep.EntryPoint(V(0, 0), V(10, 0), mine, 1f), V(4, 0)));        // the near side, not the middle
+    Check(Near(Sweep.EntryPoint(V(10, 0), V(0, 0), mine, 1f), V(6, 0)));        // from the other side
+    Check(Near(Sweep.EntryPoint(V(0, 0.6f), V(10, 0.6f), mine, 1f), V(4.2f, 0.6f)));
+    Check(Near(Sweep.EntryPoint(V(4.5f, 0), V(10, 0), mine, 1f), V(4.5f, 0)));  // already touching
+    Check(Near(Sweep.EntryPoint(V(5, 0.5f), V(5, 0.5f), mine, 1f), V(5, 0.5f))); // not moving
+    Check(Near(Sweep.EntryPoint(V(0, 1), V(10, 1), mine, 1f), V(5, 1)));        // grazing
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

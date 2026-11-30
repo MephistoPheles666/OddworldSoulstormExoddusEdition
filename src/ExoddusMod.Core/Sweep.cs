@@ -6,6 +6,22 @@ namespace ExoddusMod.Core
     public static class Sweep
     {
         /// <summary>
+        /// Where a flight that reaches the target first touches it: the impact point.
+        /// Meant for flights for which <see cref="Reaches"/> is true.
+        /// </summary>
+        public static Vector3 EntryPoint(Vector3 from, Vector3 to, Vector3 center, float radius)
+        {
+            Reaches(from, to, center, radius, out var closest, out var distance);
+            if (Vector3.Distance(from, center) <= radius) return from;
+
+            // Step back from the closest point by half the chord the flight cuts through the sphere.
+            var halfChord = (float)Math.Sqrt(Math.Max(0f, radius * radius - distance * distance));
+            var back = from - closest;
+            var length = back.Length();
+            return length <= 0f ? closest : closest + back / length * Math.Min(halfChord, length);
+        }
+
+        /// <summary>
         /// The stretches that must be free of walls for a hit to count: the flight up to its closest point, and
         /// from there on to the mine itself. Without the second, a mine behind a thin wall would go off.
         /// </summary>

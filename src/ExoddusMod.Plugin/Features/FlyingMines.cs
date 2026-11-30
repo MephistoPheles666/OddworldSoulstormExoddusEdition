@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ExoddusMod.Plugin.Features
 {
-    /// <summary>Flying mines go off when hit, using the game's own delayed chain explosion.</summary>
+    /// <summary>Flying mines go off the moment they are hit. Chain reactions keep the game's own delays.</summary>
     internal static class FlyingMines
     {
         private const string Feature = "MinesExplodeOnAnyHit";
@@ -45,22 +45,30 @@ namespace ExoddusMod.Plugin.Features
                 var length = (to - from).magnitude;
                 if (length <= 0f || length > LongestFlightPerFrame) return;
 
-                var mine = MineSensor.FindHit(from, to, __instance.transform);
+                var mine = MineSensor.FindHit(from, to, __instance.transform, out _, out _);
                 if (mine != null) Detonate(mine, "shot");
             });
         }
 
         // The game calls this for every stretch of a thrown object's flight, just before its own thin ray test.
-        private static void BeforeThrownObjectHitTest(global::ThrowablePickup __instance, Vector3 startPosition)
+        // On a hit the object gets the game's own impact handling at the point of contact, so it breaks, bounces or
+        // goes off there instead of flying through; returning false stops the game from carrying the flight on.
+        private static bool BeforeThrownObjectHitTest(global::ThrowablePickup __instance, Vector3 startPosition)
         {
+            var runGameTest = true;
             Guard.Run(Feature, () =>
             {
                 var to = __instance.transform.position;
                 if ((to - startPosition).magnitude > LongestFlightPerFrame) return;
 
-                var mine = MineSensor.FindHit(startPosition, to, __instance.transform);
-                if (mine != null) Detonate(mine, $"thrown {__instance.gameObject.name}");
+                var mine = MineSensor.FindHit(startPosition, to, __instance.transform, out var impact, out var normal);
+                if (mine == null || !MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
+
+                __instance.transform.position = impact;
+                __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);   // its postfix sets the mine off
+                runGameTest = false;
             });
+            return runGameTest;
         }
 
         private static void AfterThrownObjectHit(Transform hitTransform)
@@ -76,7 +84,12 @@ namespace ExoddusMod.Plugin.Features
         internal static void Detonate(global::FlyingMine mine, string cause)
         {
             if (!MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
-            mine.StartChainExplosion();
+
+            // What the game does when a mine's fuse runs out, without the fuse: the pending flag stays up during
+            // the explosion so that the mine's own blast cannot set it off a second time.
+            mine.m_bChainExplosionHappening = true;
+            try { mine.Explode(new global::ExplosiveParams(mine.m_damage, true)); }
+            finally { mine.m_bChainExplosionHappening = false; }
             Probe.Note($"MINE detonate {mine.gameObject.name} by {cause}");
         }
     }

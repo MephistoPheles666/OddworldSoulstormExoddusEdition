@@ -28,9 +28,12 @@ namespace ExoddusMod.Plugin.Features
         private static readonly CallGate NearMisses = new CallGate(40, 1.0);
         private static float _nextRefresh;
 
-        /// <summary>The mine this stretch of flight hits, or null.</summary>
-        public static global::FlyingMine FindHit(Vector3 from, Vector3 to, Transform flyingObject)
+        /// <summary>The mine this stretch of flight hits, or null; also where it first touches it.</summary>
+        public static global::FlyingMine FindHit(Vector3 from, Vector3 to, Transform flyingObject,
+            out Vector3 impact, out Vector3 normal)
         {
+            impact = to;
+            normal = Vector3.up;
             Refresh();
             foreach (var target in Targets)
             {
@@ -57,6 +60,8 @@ namespace ExoddusMod.Plugin.Features
                     NearMiss(target, flyingObject, distance, $"blocked by {blocker}");
                     continue;
                 }
+                impact = ToUnity(Sweep.EntryPoint(ToNumerics(from), ToNumerics(to), ToNumerics(centre), target.Radius));
+                normal = (impact - centre).normalized;
                 return target.Mine;
             }
             return null;
