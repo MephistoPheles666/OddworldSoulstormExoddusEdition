@@ -32,7 +32,7 @@ Az eredeti Oddysee és Exoddus néhány mechanikája hiányzik a Soulstormból, 
 
 ### 2. Lövés a háttér platformról
 *A megrendelő 2026-12-01-i leírása; felülírja a korábbi, emlékezet alapján írt „kamera felé lő, lefelé gomb” változatot.*
-- A háttérben megszállt (automatikusan elfoglalt) sliggel a játékos a guggolás gombját (**S** vagy **X**) nyomva tartja, közben a **jobb egérgombbal** céloz az előtéri platformra, a **bal egérgombbal** lő.
+- A háttérben megszállt (automatikusan elfoglalt) sliggel a játékos a guggolás gombját (**S**) nyomva tartja, közben a **jobb egérgombbal** céloz az előtéri platformra, a **bal egérgombbal** lő.
 - A célzás **kézi és szabad**: nincs automatikus célzás, és nem csak derékszögben lehet lőni.
 - *(A tervíró döntése)* A célpont az egérmutató alatti pont Abe mélységében. A lövedék a célhoz közeledésig átmegy a díszleteken (a saját platform korlátján is).
 - *(A tervíró döntése)* A gombok nélkül a slig lövése változatlan. Az irányított gömbbel megszállt és az ellenséges sligekre nem vonatkozik. Kontrollerre nincs külön kezelés.

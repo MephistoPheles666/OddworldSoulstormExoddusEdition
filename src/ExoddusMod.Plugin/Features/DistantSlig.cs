@@ -29,10 +29,10 @@ namespace ExoddusMod.Plugin.Features
             // counts too), so the view can only be kept by not letting it update.
             harmony.Patch(AccessTools.Method(typeof(global::Oddworld.OddCineCamera), "OddLateUpdate"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCameraUpdate)));
-            // The game's one question before a standing slig starts walking: "is the player pushing the way it faces?"
-            // Pushing the other way is asked separately and still turns it around.
-            harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInFacingDirection"),
-                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterAskedToWalk)));
+            // Where the game carries a character along its platform. Left out only in the walking states, so that
+            // input, turning and aiming stay entirely the game's own.
+            harmony.Patch(AccessTools.Method(typeof(global::Character), "DefaultMove"),
+                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCharacterMoves)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "EndPossession"),
                 postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterSligReleased)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "OddUpdate"),
@@ -74,14 +74,14 @@ namespace ExoddusMod.Plugin.Features
             return update;
         }
 
-        private static void AfterAskedToWalk(global::ControllableCharacter __instance, ref bool __result)
+        private static bool BeforeCharacterMoves(global::Character __instance)
         {
-            var walk = __result;
+            var move = true;
             Guard.Run(Feature, () =>
             {
-                if (walk && IsHeld(__instance)) walk = false;
+                if (IsHeld(__instance) && WalkRule.IsWalking(__instance.State.ToString())) move = false;
             });
-            __result = walk;
+            return move;
         }
 
         private static void BeforeSligUpdate(global::PantsSlig __instance)

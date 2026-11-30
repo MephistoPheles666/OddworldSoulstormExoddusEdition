@@ -1,12 +1,14 @@
 using System;
 using ExoddusMod.Plugin.Features;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ExoddusMod.Plugin
 {
     /// <summary>
-    /// The mod's own crosshair while a distant slig aims at Abe's platform. It sits exactly where the bullets are
-    /// sent: the game's own sight belongs to its sideways aiming and does not show this.
+    /// The mod's own crosshair while a distant slig aims at Abe's platform: it marks the pointer the bullets are
+    /// sent to (the game's own sight belongs to its sideways aiming). Built from plain UI images, because the game
+    /// has Unity's immediate-mode drawing stripped out.
     /// </summary>
     public class AimMarker : MonoBehaviour
     {
@@ -14,27 +16,58 @@ namespace ExoddusMod.Plugin
         private const float Gap = 5f;
         private const float Thickness = 3f;
 
+        private static GameObject _canvas;
+        private static RectTransform _cross;
+
         public AimMarker(IntPtr pointer) : base(pointer) { }
 
-        private void OnGUI()
+        private void Update()
         {
-            Guard.Run("AutoPossession", () =>
+            Guard.Run("AimMarker", () =>
             {
                 var slig = DistantSlig.Held;
-                if (slig == null || !DistantSligAim.Aiming(slig)) return;
-
-                var mouse = Input.mousePosition;
-                var x = mouse.x;
-                var y = Screen.height - mouse.y;   // GUI counts from the top
-                var previous = GUI.color;
-                GUI.color = new Color(1f, 0.25f, 0.15f, 1f);
-                var dot = Texture2D.whiteTexture;
-                GUI.DrawTexture(new Rect(x - Gap - Arm, y - Thickness / 2f, Arm, Thickness), dot);
-                GUI.DrawTexture(new Rect(x + Gap, y - Thickness / 2f, Arm, Thickness), dot);
-                GUI.DrawTexture(new Rect(x - Thickness / 2f, y - Gap - Arm, Thickness, Arm), dot);
-                GUI.DrawTexture(new Rect(x - Thickness / 2f, y + Gap, Thickness, Arm), dot);
-                GUI.color = previous;
+                var show = slig != null && DistantSligAim.Aiming(slig);
+                if (_canvas == null)
+                {
+                    if (!show) return;
+                    Build();
+                }
+                if (_canvas.activeSelf != show) _canvas.SetActive(show);
+                if (show) _cross.position = Input.mousePosition;
             });
+        }
+
+        private static void Build()
+        {
+            _canvas = new GameObject("ExoddusAimMarker");
+            DontDestroyOnLoad(_canvas);
+            var canvas = _canvas.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 30000;
+
+            _cross = NewRect("cross", _canvas.transform, Vector2.zero, Vector2.zero);
+            var offset = Gap + Arm / 2f;
+            Bar(new Vector2(-offset, 0f), new Vector2(Arm, Thickness));
+            Bar(new Vector2(offset, 0f), new Vector2(Arm, Thickness));
+            Bar(new Vector2(0f, -offset), new Vector2(Thickness, Arm));
+            Bar(new Vector2(0f, offset), new Vector2(Thickness, Arm));
+        }
+
+        private static void Bar(Vector2 position, Vector2 size)
+        {
+            var image = NewRect("bar", _cross, position, size).gameObject.AddComponent<Image>();
+            image.color = new Color(1f, 0.25f, 0.15f, 1f);
+            image.raycastTarget = false;
+        }
+
+        private static RectTransform NewRect(string name, Transform parent, Vector2 position, Vector2 size)
+        {
+            var item = new GameObject(name);
+            var rect = item.AddComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.sizeDelta = size;
+            rect.anchoredPosition = position;
+            return rect;
         }
     }
 }

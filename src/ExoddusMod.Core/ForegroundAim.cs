@@ -5,6 +5,9 @@ namespace ExoddusMod.Core
 {
     public readonly record struct ForegroundShot(Vector3 Start, Vector3 Velocity, float LifeTime);
 
+    /// <summary>Something under the mouse pointer: how far along the pointer's ray, and how far off Abe's lane.</summary>
+    public readonly record struct AimHit(float Along, float OffLane);
+
     /// <summary>
     /// A distant slig aiming by hand at Abe's platform: crouch key (S or X) plus the right mouse button, the mouse
     /// picks the spot, the game's own fire button shoots.
@@ -17,8 +20,26 @@ namespace ExoddusMod.Core
         private const float FlightTime = 1f;          // seconds the bullet may keep flying
         private const float FacingTheCamera = 0.8f;   // above this alignment Abe's heading says nothing of the platform
 
-        public static bool Active(bool distantSlig, bool sKey, bool xKey, bool rightButton)
-            => distantSlig && (sKey || xKey) && rightButton;
+        public static bool Active(bool distantSlig, bool crouchKey, bool rightButton)
+            => distantSlig && crouchKey && rightButton;
+
+        /// <summary>Anything farther than this in front of or behind Abe's lane is scenery, not his platform.</summary>
+        public const float PlatformHalfDepth = 5f;
+
+        /// <summary>
+        /// Index of what the pointer rests on near Abe's platform (the front-most such thing), or -1 when there is
+        /// only scenery or nothing there: then the upright plane along the platform is used.
+        /// </summary>
+        public static int PickSurface(System.Collections.Generic.IReadOnlyList<AimHit> hits)
+        {
+            var best = -1;
+            for (var i = 0; i < hits.Count; i++)
+            {
+                if (Math.Abs(hits[i].OffLane) > PlatformHalfDepth) continue;
+                if (best < 0 || hits[i].Along < hits[best].Along) best = i;
+            }
+            return best;
+        }
 
         /// <summary>
         /// Normal of the upright plane Abe's platform runs in. Abe faces along his platform; if he happens to face

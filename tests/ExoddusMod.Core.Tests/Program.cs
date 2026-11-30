@@ -204,7 +204,7 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
 // HelpText_ListsEveryKeyAndOnlyTheFeaturesThatAreOn
 {
     var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true);
-    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "S / X + RMB" }));
+    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "S + RMB" }));
     Check(all.All(l => l.Text.Length > 0));
     var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false);
     Check(off.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10" }));
@@ -282,11 +282,24 @@ Check(!StrayRule.ShouldPullBack(StrayRule.Limit, false));
 Check(StrayRule.ShouldPullBack(StrayRule.Limit + 0.1f, false));     // walking off its spot
 
 // ForegroundAim_NeedsADistantSligCrouchKeyAndRightButton
-Check(ForegroundAim.Active(distantSlig: true, sKey: true, xKey: false, rightButton: true));
-Check(ForegroundAim.Active(true, false, true, true));
-Check(!ForegroundAim.Active(false, true, true, true));       // normal sligs shoot as before
-Check(!ForegroundAim.Active(true, false, false, true));
-Check(!ForegroundAim.Active(true, true, false, false));
+Check(ForegroundAim.Active(distantSlig: true, crouchKey: true, rightButton: true));
+Check(!ForegroundAim.Active(false, true, true));             // normal sligs shoot as before
+Check(!ForegroundAim.Active(true, false, true));
+Check(!ForegroundAim.Active(true, true, false));
+// ForegroundAim_TakesWhatThePointerRestsOnNearAbesPlatform
+{
+    static AimHit Hit(float along, float offLane) => new(along, offLane);
+    Check(ForegroundAim.PickSurface(new[] { Hit(40, 2.5f) }) == 0);                       // near edge of the platform
+    Check(ForegroundAim.PickSurface(new[] { Hit(44, -3f), Hit(40, 0f) }) == 1);           // the nearer one is in front
+    Check(ForegroundAim.PickSurface(new[] { Hit(5, 30f), Hit(40, 1f) }) == 1);            // a rock far in front is not meant
+    Check(ForegroundAim.PickSurface(new[] { Hit(80, -25f) }) == -1);                      // background scenery: use the plane
+    Check(ForegroundAim.PickSurface(Array.Empty<AimHit>()) == -1);
+}
+// WalkRule_HoldsADistantSligOnlyWhileItWalks
+Check(WalkRule.IsWalking("Movement"));
+Check(WalkRule.IsWalking("SkidStart") && WalkRule.IsWalking("SkidStop"));
+Check(!WalkRule.IsWalking("SkidTurn") && !WalkRule.IsWalking("Turn"));       // turning stays the game's own
+Check(!WalkRule.IsWalking("Idle") && !WalkRule.IsWalking("Aim") && !WalkRule.IsWalking("Fire"));
 // ForegroundAim_PointsAtTheMouseOnAbesDepth
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);

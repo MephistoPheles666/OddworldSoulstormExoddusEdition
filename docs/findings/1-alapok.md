@@ -119,3 +119,8 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Igazolt okok:** (1) sok lövedék a slig saját lábánál csapódott be (pl. `(32,3; 1,6; -290,8)`): a `minTravelDistance` **nem** engedi át a lövedéket a díszleteken (a korábbi feltételezés téves volt). (2) A célsík a kamera irányára volt merőleges, a kamera ferde: a célpontok z-je −311…−319 a platform −315,5-je helyett.
 **Javítás:** a sík Abe platformja mentén (`ForegroundAim.LaneNormal`); a lövedék a célponttól 3 egységre indul tovább; saját célkereszt (`AimMarker`) az egérnél. Játékban még nem ellenőrzött.
 **Forgás:** ebben a naplóban nincs visszahúzás (`pulled back`), az ok ismeretlen. Hozzáadva a `DISTANT` mozgásnapló (állapot, nézésirány, billentyűk, elmozdulás).
+
+## 6. fázis, 2. próba (`session-20261201-001926.log`)
+**Megrendelő:** a célzás és lövés már egészen jó; a mélység nem pontos (egyetlen síkba lő); a háttérslig alapállásban nem tud átfordulni; az `X` a sliget felrobbantja.
+**Napló:** alapállásban a bal gomb hatástalan volt, a jobb gomb fordulási állapotot indított fordulás nélkül; a nézésirány csak célzás közben váltott. Az `InputInFacingDirection` hook bevezetése óta romlott el (előtte a forgás működött); a pontos mechanizmus nincs feltárva. A saját célkereszt nem jelent meg: `Method unstripping failed` (IMGUI).
+**Javítás:** a hook törölve; a járás a `Character.DefaultMove` kihagyásával tiltott, csak a járás állapotaiban (`WalkRule`); célpont a kurzor alatti felület a platform ±5 egységes sávjában (`PickSurface`), egyébként a platform síkja; célkereszt UI-képekből; csak `S`. Játékban még nem ellenőrzött.
