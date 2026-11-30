@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Only fetch the targeting pack we actually use (not ASP.NET Core or Windows Desktop). -->
+    <DisableTransitiveFrameworkReferenceDownloads>true</DisableTransitiveFrameworkReferenceDownloads>
+  </PropertyGroup>
+</Project>
