@@ -58,6 +58,8 @@ namespace ExoddusMod.Plugin
             var harmony = new Harmony(Guid + ".features");
             Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with the game's own hold-to-skip.",
                 CutsceneSkip.Install);
+            Feature(harmony, "MinesExplodeOnAnyHit", "Flying mines explode when hit by any thrown object or by gunfire.",
+                FlyingMines.Install);
         }
 
         // Each feature installs on its own: a failure in one leaves the others working.

@@ -83,5 +83,10 @@ Check(SkipRules.ShouldOpenMovie(true, true));
 Check(!SkipRules.ShouldOpenMovie(false, true));
 Check(!SkipRules.ShouldOpenMovie(true, false));
 
+// MineRules_DetonatesOnceAndOnlyLiveMines
+Check(MineRules.ShouldDetonate(true, false));
+Check(!MineRules.ShouldDetonate(true, true));    // a second hit must not restart the fuse
+Check(!MineRules.ShouldDetonate(false, false));
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
