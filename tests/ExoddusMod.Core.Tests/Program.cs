@@ -31,5 +31,11 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(warns.Count == 3);
 }
 
+// TypeNames_CoverNestedTypes (reflection writes nested types as Outer+Inner)
+{
+    Check(ProbeList.TypeNameCandidates("Abe").SequenceEqual(new[] { "Abe" }));
+    Check(ProbeList.TypeNameCandidates("A.B.C").SequenceEqual(new[] { "A.B.C", "A.B+C", "A+B+C" }));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

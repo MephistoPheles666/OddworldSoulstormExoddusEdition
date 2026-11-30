@@ -7,6 +7,19 @@ namespace ExoddusMod.Core
 
     public static class ProbeList
     {
+        /// <summary>The name as written, then with trailing dots turned into '+' (reflection's nested-type form).</summary>
+        public static IEnumerable<string> TypeNameCandidates(string typeName)
+        {
+            yield return typeName;
+            var chars = typeName.ToCharArray();
+            for (var i = chars.Length - 1; i >= 0; i--)
+            {
+                if (chars[i] != '.') continue;
+                chars[i] = '+';
+                yield return new string(chars);
+            }
+        }
+
         /// <summary>One "Type.Method" per line; blank and '#' lines are skipped. Splits at the last dot.</summary>
         public static IReadOnlyList<ProbeTarget> Parse(IEnumerable<string> lines, Action<string> warn)
         {
