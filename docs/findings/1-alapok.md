@@ -89,3 +89,9 @@ Források: `logs/session-20261130-215601.log` (46 hookkal), `logs/blokk-1-teljes
 ## Gyalogos slig megszállása (`session-20261130-231824.log`) — igazolt
 `ChantEnter` → ~1 mp → `PossessionJumpingBall.Reinit(Abe)` → (játékos irányít) → `ControllableCharacter.Possessed` **a `PantsSlig`-en** (52,46 s) → `MoveToTargetEnter`. Kilépés (67,36 s): `EndPossession` a sligen → `PossessionEnded` → a gömb visszaindul. Kódból: a keresés `Physics.OverlapSphereNonAlloc` a `PlayerExecute`-ban.
 A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a megrendelő visszaigazolta.
+
+## 5. fázis, 1. próba (`session-20261130-232434.log`): a gömb visszaugrott
+**Igazolt:** a célválasztás lefut; mindhárom kísérletben csak `NPC_Slig_Sniper` volt látható. A játék minden képkockában visszarántotta a gömböt (az elmozdulás végig a teljes távolság: 29,9 / 34,1 / 35,9), a mod feladta és visszaadta a szokásos gömböt; 0 hiba.
+**Ok (kódból következtetve):** a karakter logikai, platformpályához kötött pozíciója felülírja a transformot.
+**Javítás:** a `transform.position` helyett `Character.Teleport(..., searchForPlatform: true)`; utólagos naplósor: `POSSESS after search`.
+**Nem ismert:** a mesterlövész slig a mod nélküli játékban megszállható-e; nem mesterlövész slig még nem volt jelölt.

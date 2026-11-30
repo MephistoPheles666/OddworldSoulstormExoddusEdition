@@ -21,13 +21,15 @@ namespace ExoddusMod.Plugin.Features
         private static global::PossessionJumpingBall _ball;
         private static Vector3 _startPosition;
         private static int _current = -1;
+        private static int _reportedAfter = -1;
 
         public static void Install(Harmony harmony)
         {
             harmony.Patch(AccessTools.Method(typeof(global::PossessionJumpingBall), "Reinit"),
                 postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterBallStarts)));
             harmony.Patch(AccessTools.Method(typeof(global::PossessionJumpingBall), "PlayerExecute"),
-                prefix: new HarmonyMethod(typeof(AutoPossession), nameof(BeforeBallLooksAround)));
+                prefix: new HarmonyMethod(typeof(AutoPossession), nameof(BeforeBallLooksAround)),
+                postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterBallLookedAround)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "Possessed"),
                 postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterSligPossessed)));
         }
@@ -124,10 +126,26 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
+        // The game keeps a character's real place on its platform path and rewrites the transform from it every
+        // frame, so only the game's own teleport moves the ball; it also looks up the platform at the new place.
         private static void MoveBall(global::PossessionJumpingBall ball, Vector3 position)
         {
-            ball.transform.position = position;
+            ball.Teleport(position, ball.transform.rotation, true, false, true);
             Physics.SyncTransforms();   // so the game's search this very frame sees the new place
+        }
+
+        // Diagnostic: where is the ball once the game has run its frame and searched around itself?
+        private static void AfterBallLookedAround(global::PossessionJumpingBall __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                if (!Attempt.Active || _current < 0 || _reportedAfter == _current) return;
+                var target = Targets[_current];
+                if (target == null) return;
+                _reportedAfter = _current;
+                Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS after search: {0:F1} from {1}",
+                    Vector3.Distance(__instance.transform.position, Centre(target)), target.gameObject.name));
+            });
         }
 
         // The middle of the slig's solid body; its transform sits at its feet.
@@ -152,6 +170,7 @@ namespace ExoddusMod.Plugin.Features
             Targets.Clear();
             _ball = null;
             _current = -1;
+            _reportedAfter = -1;
         }
     }
 }
