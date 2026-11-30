@@ -165,5 +165,41 @@ Check(MineRules.HitRadius(40f) == MineRules.MaxRadius + MineRules.ObjectMargin);
     Check(speed.ValueToApply(0.3f) == null);                                 // then the game's own slow motion works
 }
 
+// SkipRules_OneTapSkipsOnlyARealCutsceneThatIsRunning
+Check(SkipRules.TapSkips(open: true, tapped: true, playerKeepsControl: false, paused: false));
+Check(!SkipRules.TapSkips(false, true, false, false));   // latched from the previous scene
+Check(!SkipRules.TapSkips(true, false, false, false));
+Check(!SkipRules.TapSkips(true, true, true, false));     // the player still controls Abe: Space is jump
+Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
+
+// SkipLatch_AfterASkipEverySceneNeedsAFreshPress
+{
+    var latch = new SkipLatch();
+    Check(latch.MayOpen("movie", false));
+    Check(latch.MayOpen("cutscene:1", false));           // already running behind the movie
+    latch.BlockAllUntilRelease();                        // the movie was just skipped
+    Check(!latch.MayOpen("cutscene:1", true));
+    Check(latch.MayOpen("cutscene:1", false));
+}
+
+// TapToComplete_ACarriedOverPressDoesNotCloseANewWindow
+{
+    var tap = new TapToComplete();
+    var frame = 100;
+    bool Next(bool holding) => tap.ShouldComplete("tutorial", holding, frame++);
+    // key already held when the window appears: the game's timer reads 0 once, then keeps counting
+    Check(!Next(false));
+    Check(!Next(true));
+    Check(!Next(true));
+    // released for two frames, then a fresh press
+    Check(!Next(false));
+    Check(!Next(false));
+    Check(Next(true));
+    // hidden for a while and shown again under a held key: it starts over (a skipped frame means a new window)
+    frame += 30;
+    Check(!Next(false));
+    Check(!Next(true));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

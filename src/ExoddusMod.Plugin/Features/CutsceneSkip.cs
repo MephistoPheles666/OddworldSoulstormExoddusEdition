@@ -41,9 +41,18 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
 
-                if (__instance.allowSkip) return;
-                __instance.allowSkip = true;
-                Probe.Note($"SKIP opened {__instance.gameObject.name} (skipMode={__instance.skipMode}, watched={__instance.alreadyWatched})");
+                if (!__instance.allowSkip)
+                {
+                    __instance.allowSkip = true;
+                    Probe.Note($"SKIP opened {__instance.gameObject.name} (skipMode={__instance.skipMode}, watched={__instance.alreadyWatched}, keepsInput={__instance.SkipInputChange})");
+                }
+
+                // One tap runs the game's own skip. SkipInputChange: the cutscene leaves the player's controls as they are.
+                if (!SkipRules.TapSkips(true, Input.GetKeyDown(KeyCode.Space), __instance.SkipInputChange, Time.timeScale <= 0f))
+                    return;
+                Latch.BlockAllUntilRelease();
+                Probe.Note($"SKIP tap {__instance.gameObject.name}");
+                __instance.ExternalSkipCutscene();
             });
         }
 
@@ -64,9 +73,16 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
 
-                if (__instance.mSkippable) return;
-                __instance.mSkippable = true;
-                Probe.Note($"SKIP opened movie {__instance.m_eMovie} (gameAllowed={__instance.mWillBeSkippable})");
+                if (!__instance.mSkippable)
+                {
+                    __instance.mSkippable = true;
+                    Probe.Note($"SKIP opened movie {__instance.m_eMovie} (gameAllowed={__instance.mWillBeSkippable})");
+                }
+
+                if (!SkipRules.TapSkips(true, Input.GetKeyDown(KeyCode.Space), false, __instance.mPaused)) return;
+                Latch.BlockAllUntilRelease();
+                Probe.Note($"SKIP tap movie {__instance.m_eMovie}");
+                __instance.Stop();   // what the game itself calls when its hold bar fills
             });
         }
     }

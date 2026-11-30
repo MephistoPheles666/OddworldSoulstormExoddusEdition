@@ -18,6 +18,12 @@ namespace ExoddusMod.Core
             return !waiting;
         }
 
+        /// <summary>After a skip: whatever else is running needs the key released first.</summary>
+        public void BlockAllUntilRelease()
+        {
+            foreach (var scene in new List<string>(_waitingForRelease.Keys)) _waitingForRelease[scene] = true;
+        }
+
         /// <summary>The scene is over; if it runs again it is a new scene.</summary>
         public void Forget(string scene) => _waitingForRelease.Remove(scene);
     }

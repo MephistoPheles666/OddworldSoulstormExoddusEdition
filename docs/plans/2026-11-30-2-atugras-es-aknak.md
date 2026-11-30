@@ -129,3 +129,10 @@ Robbanástól (3. tábla második sora) az aknák a naplók szerint már most fe
 **Ok (kódból):** a pattanást a Unity fizikája végzi (`Throw` rugalmas anyagot ad az ütközőnek), az akna pedig nem fizikai akadály, ezért a becsapódáskezelés nem téríti el a tárgyat. A Rock Candy / flare esetében a naplóban nem volt nyom: feltételezés, hogy a játék vizsgálata nem fut a mozgásuk minden szakaszán.
 **Javítás:** a mod a `ThrowablePickup.OddFixedUpdate` prefixében maga követi minden mozgó tárgyat (a `HitDetectionV2` hook megszűnt); találat után a még repülő tárgy sebessége visszaverődik (`Bounce.Off`, 0,5). Naplósor: `MINE contact` (a feltételezés ellenőrzéséhez).
 **Új tesztgomb (megrendelői kérés):** F10 — játéksebesség x1 → x2 → x5 → x10 → x1; szünetben nem nyúl az időhöz.
+
+## Módosítás: egy lenyomás a nyomva tartás helyett (megrendelői döntés; spec 4–5. pont)
+- **Átvezetők:** a megnyitott átugrásnál egy Space-koppintás a játék saját átugrását futtatja (`ExternalSkipCutscene`, `Movie.Stop`). Kivétel: `SkipInputChange` jelenet (a játékos irányítása megmarad) és szünet. Átugrás után minden futó jelenet új lenyomást vár.
+- **Abe:** `Abe.ProcessHeldInteractions` előtt a tartásidőzítő feltöltése (a függvény csak TieSlig, PickpocketSlig, UntieMud, HealSickMud műveletet kezel; a karok nem ide tartoznak).
+- **Súgó- és üzenetablak:** `TutorialScreen.OddUpdate`, `InGamePromptScreen.OddUpdate`; `TapToComplete` az átörökölt lenyomás ellen. Az `OnShow` hook elmaradt: az `InGamePromptScreen.OnShow` kódja közös az `InitializeHoldTimer`-rel (az ellenőrzés jelezte).
+- **Nincs lefedve / nem igazolt:** `DialogManager` párbeszédek (a tartás-mezőire a kódban nem találtam hivatkozást); más, névből nem azonosítható nyomva tartásos művelet.
+- Új kapcsoló: `[Features] TapInsteadOfHold`.

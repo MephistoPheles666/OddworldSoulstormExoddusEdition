@@ -56,8 +56,10 @@ namespace ExoddusMod.Plugin
         private void InstallFeatures()
         {
             var harmony = new Harmony(Guid + ".features");
-            Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with the game's own hold-to-skip.",
+            Feature(harmony, "SkipAnyCutscene", "Every cutscene and video can be skipped with one tap of Space.",
                 CutsceneSkip.Install);
+            Feature(harmony, "TapInsteadOfHold", "One tap for tying, pickpocketing, untying, healing and for closing help windows.",
+                TapInsteadOfHold.Install);
             Feature(harmony, "MinesExplodeOnAnyHit", "Flying mines explode when hit by any thrown object or by gunfire.",
                 FlyingMines.Install);
         }

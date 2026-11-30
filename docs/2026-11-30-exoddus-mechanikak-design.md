@@ -48,10 +48,10 @@ Referencia a megrendelő emlékezete alapján (régi PS1-es játék, sok ilyen r
 
 ### 4. Átvezetők átugrása
 *Utólag felvett funkció (a megrendelő kérése). Nem Exoddus-mechanika, de a mod része.*
-- A **Space hosszú lenyomása** bármelyik, bármilyen nem-játék jelenetet átugrik: videót, játékmotorban futó átvezetőt és minden hasonlót, akkor is, ha a játék alapból nem engedi, vagy még nem látta a játékos.
-- Rövid lenyomás nem ugrik át semmit.
+- A **Space egyszeri lenyomása** (a megrendelő döntése; korábban hosszú lenyomás volt) bármelyik, bármilyen nem-játék jelenetet átugrik: videót, játékmotorban futó átvezetőt és minden hasonlót, akkor is, ha a játék alapból nem engedi, vagy még nem látta a játékos.
+- Az előző jelenetről lenyomva maradt gomb nem számít: a következő jelenethez új lenyomás kell. Ha egy átvezető alatt a játékos irányítása megmarad (a Space ugrás), ott marad a nyomva tartás.
 - Játék közben a Space viselkedése nem változik.
-- *(A tervíró döntése)* A nyomva tartás ideje a játék saját átugrási ideje, ha van ilyen; ha nincs, 1,5 másodperc. Egy lenyomás egy jelenetet ugrik át: a következőhöz fel kell engedni a gombot.
+- Egy lenyomás egy jelenetet ugrik át.
 - *(A tervíró döntése)* Az átugrás után a játék ugyanabba az állapotba kerül, mintha a jelenetet végignézték volna (események, pályaváltás, mentés, irányítás). Ha egy jelenetnél ez nem tartható, egyeztetni kell.
 - *(A tervíró döntése)* Ide tartozik a stáblista és az induló logók is. A töltés maga nem ugorható át; a menük, a játék közbeni párbeszédek és a pályán díszletként futó videók nem számítanak átvezetőnek.
 - A kérés a billentyűzet Space gombjára szól; kontrollergomb nem része.
@@ -63,6 +63,18 @@ Referencia a megrendelő emlékezete alapján (régi PS1-es játék, sok ilyen r
 | A videó vagy jelenet egyszerű leállítása | Kimaradhat a jelenet végén futó logika, a játék elakadhat. |
 
 Kapaszkodók (csak nevek, a szerepük következtetés): `CutsceneHandler` (`skipMode`: `AllowAfterViewingOnce`/`AlwaysAllow`/`NeverAllow`, `allowSkip`, `SkipCutscene`, `SkipCutsceneWithFade`, `ExternalSkipCutscene`), `Movie` (`mSkippable`, `mWillBeSkippable`, `HoldToSkipTimeLength`, `mHoldToSkipTimer`), `PlayMovieHook`, `PlayMovieQuarmaSequenceHook`, `CreditsScreen`, `Cached.Cutscene.SkipHold`.
+
+### 5. Egy lenyomás a nyomva tartás helyett
+A megrendelő kérése és jóváhagyása alapján.
+
+| Művelet | Viselkedés |
+|---|---|
+| Mudokon eloldozása, beteg Mudokon gyógyítása, slig kizsebelése és megkötözése | egy lenyomás |
+| Súgóablakok és játékbeli üzenetek bezárása | egy lenyomás; az ablak megjelenésekor már lenyomva tartott gomb nem zárja be |
+| Karok, ahol a nyomva tartás a játékelem (dugattyúk, fogaskerekek lassítása) | változatlan |
+| Gyors tárgyválasztó, megerősítő ablakok, vásárlás | változatlan |
+
+Tesztgomb: **F10** — játéksebesség x1 → x2 → x5 → x10 → x1.
 
 ## Nem cél és kerülendő
 - Más Exoddus-mechanika most nincs a tervben.
