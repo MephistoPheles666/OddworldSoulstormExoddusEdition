@@ -95,3 +95,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Ok (kódból következtetve):** a karakter logikai, platformpályához kötött pozíciója felülírja a transformot.
 **Javítás:** a `transform.position` helyett `Character.Teleport(..., searchForPlatform: true)`; utólagos naplósor: `POSSESS after search`.
 **Nem ismert:** a mesterlövész slig a mod nélküli játékban megszállható-e; nem mesterlövész slig még nem volt jelölt.
+
+## 5. fázis, 2. próba (`session-20261130-232913.log`)
+**Igazolt a naplóból** (0 hiba):
+- `Character.Teleport` után a keresés pillanatában a gömb minden kísérletnél 0,0 távolságra volt a céltól (a képkockák között ezután is visszakerül, ami a működést nem akadályozza).
+- Sima slig másik helyen: `POSSESS ok` (29,8 s).
+- **Háttérben lévő slig** (`Sniper (3)`, z=-290,5; Abe z=-315,5): `POSSESS ok` (107,3 s); ezután öt lövés `Abe` frakcióval (113–117 s) — következtetés: a megrendelő irányította és lőtt vele.
+- Mesterlövész tehát megszállható. A kb. 143 egység mélyen lévő `Sniper (29)` és `(4)` egyszer sem fogadta el a gömböt (az ok ismeretlen: lehet díszlet/forgatókönyv szerinti slig).
+- **Tisztázandó:** a `Sniper (3)`-ból való kilépés (`EndPossession`/`PossessionEnded`) nincs a naplóban, és a 135 s utáni négy kísérlet ugyanarra a sligre sikertelen volt (`gave up`).
