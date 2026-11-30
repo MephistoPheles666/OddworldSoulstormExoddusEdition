@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using ExoddusMod.Core;
 using HarmonyLib;
 using UnityEngine;
@@ -7,9 +8,9 @@ using UnityEngine;
 namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
-    /// Chanting possesses the nearest slig on screen. The game's possession ball looks around itself for a
-    /// character every frame; instead of the player steering it there, the mod puts it on the target. Hit test,
-    /// takeover, camera and controls all stay the game's own.
+    /// When every slig on screen is off Abe's lane, chanting possesses the nearest one by itself. The game's
+    /// possession ball looks around itself for a character every frame; the mod puts it on the target, and the hit
+    /// test, takeover and controls stay the game's own. See <see cref="DistantSlig"/> for what follows.
     /// </summary>
     internal static class AutoPossession
     {
@@ -31,7 +32,9 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(AutoPossession), nameof(BeforeBallLooksAround)),
                 postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterBallLookedAround)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "Possessed"),
+                prefix: new HarmonyMethod(typeof(AutoPossession), nameof(BeforeSligPossessed)),
                 postfix: new HarmonyMethod(typeof(AutoPossession), nameof(AfterSligPossessed)));
+            DistantSlig.Install(harmony);
         }
 
         private static void AfterBallStarts(global::PossessionJumpingBall __instance, global::Character fromCharacter)
@@ -39,6 +42,7 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 Reset();
+                DistantSlig.Release("the ball restarted");
 
                 // Only a chant starts an attempt. Leaving a slig also restarts the ball (from the slig or from the
                 // ball itself), and that one must not grab the next slig.
@@ -56,19 +60,32 @@ namespace ExoddusMod.Plugin.Features
                     candidates.Add(See(camera, Centre(slig)));
                 }
 
-                var order = TargetChoice.Order(See(camera, Centre(fromCharacter)), candidates, camera.aspect);
+                var abe = See(camera, Centre(fromCharacter));
+                var visible = TargetChoice.Order(abe, candidates, camera.aspect);
                 var names = new List<string>();
+                foreach (var index in visible)
+                {
+                    // Depths and the game's own lane test are logged so that the lane limit can be tuned from facts.
+                    names.Add(string.Format(CultureInfo.InvariantCulture, "{0}@({1:F2},{2:F2},depth {3:F1},sameZ={4})",
+                        found[index].gameObject.name, candidates[index].X, candidates[index].Y, candidates[index].Depth,
+                        fromCharacter.OnSameZPlane(found[index].transform)));
+                }
+                Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                    "POSSESS Abe depth {0:F1}; visible=[{1}] of {2} sligs loaded", abe.Depth, string.Join(", ", names), found.Count));
+
+                var targets = PossessionMode.AutoTargets(abe.Depth, candidates, visible);
+                if (targets.Count == 0)
+                {
+                    if (visible.Count > 0) Probe.Note("POSSESS manual: a slig in Abe's lane is on screen");
+                    return;
+                }
+
                 var ordered = new List<int>();
-                foreach (var index in order)
+                foreach (var index in targets)
                 {
                     ordered.Add(Targets.Count);
                     Targets.Add(found[index]);
-                    names.Add(string.Format(CultureInfo.InvariantCulture, "{0}@({1:F2},{2:F2},{3:F0})",
-                        found[index].gameObject.name, candidates[index].X, candidates[index].Y, candidates[index].Depth));
                 }
-
-                Probe.Note($"POSSESS candidates=[{string.Join(", ", names)}] of {found.Count} sligs loaded");
-                if (Targets.Count == 0) return;
 
                 _ball = __instance;
                 _startPosition = __instance.transform.position;
@@ -87,6 +104,7 @@ namespace ExoddusMod.Plugin.Features
                 if (next == null)
                 {
                     // Nothing accepted the ball: the player gets it back where it started, as in the unmodded game.
+                    foreach (var refused in Targets) Diagnose(refused);
                     MoveBall(__instance, _startPosition);
                     Probe.Note("POSSESS gave up: normal ball");
                     Reset();
@@ -105,33 +123,8 @@ namespace ExoddusMod.Plugin.Features
                         "POSSESS try {0} at ({1:F1},{2:F1},{3:F1}), ball was at ({4:F1},{5:F1},{6:F1})",
                         target.gameObject.name, centre.x, centre.y, centre.z, at.x, at.y, at.z));
                 }
-                else
-                {
-                    // Where did the game leave the ball since last frame? Tells whether it pulls it back to its lane.
-                    var drift = Vector3.Distance(__instance.transform.position, centre);
-                    if (drift > 0.5f)
-                        Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS drift {0:F1} from {1}", drift, target.gameObject.name));
-                }
                 MoveBall(__instance, centre);
             });
-        }
-
-        private static void AfterSligPossessed(global::PantsSlig __instance)
-        {
-            Guard.Run(Feature, () =>
-            {
-                if (!Attempt.Active) return;
-                Probe.Note($"POSSESS ok {__instance.gameObject.name}");
-                Reset();
-            });
-        }
-
-        // The game keeps a character's real place on its platform path and rewrites the transform from it every
-        // frame, so only the game's own teleport moves the ball; it also looks up the platform at the new place.
-        private static void MoveBall(global::PossessionJumpingBall ball, Vector3 position)
-        {
-            ball.Teleport(position, ball.transform.rotation, true, false, true);
-            Physics.SyncTransforms();   // so the game's search this very frame sees the new place
         }
 
         // Diagnostic: where is the ball once the game has run its frame and searched around itself?
@@ -146,6 +139,61 @@ namespace ExoddusMod.Plugin.Features
                 Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS after search: {0:F1} from {1}",
                     Vector3.Distance(__instance.transform.position, Centre(target)), target.gameObject.name));
             });
+        }
+
+        // A prefix, because the game may already ask for the camera while Possessed() is still running.
+        private static void BeforeSligPossessed(global::PantsSlig __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                if (!Attempt.Active || !Targets.Exists(t => t != null && t.GetInstanceID() == __instance.GetInstanceID())) return;
+                DistantSlig.Take(__instance);
+            });
+        }
+
+        private static void AfterSligPossessed(global::PantsSlig __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                if (!Attempt.Active) return;
+                Probe.Note($"POSSESS ok {__instance.gameObject.name}");
+                Reset();
+                DistantSlig.HoldInPlace(__instance);
+            });
+        }
+
+        // The game keeps a character's real place on its platform path and rewrites the transform from it every
+        // frame, so only the game's own teleport moves the ball; it also looks up the platform at the new place.
+        private static void MoveBall(global::PossessionJumpingBall ball, Vector3 position)
+        {
+            ball.Teleport(position, ball.transform.rotation, true, false, true);
+            Physics.SyncTransforms();   // so the game's search this very frame sees the new place
+        }
+
+        // Diagnostic: why did the game refuse a slig the ball was sitting on? Only logs.
+        private static void Diagnose(global::PantsSlig slig)
+        {
+            if (slig == null) { Probe.Note("POSSESS refused: target gone"); return; }
+
+            var text = new StringBuilder();
+            var centre = Centre(slig);
+            text.AppendFormat(CultureInfo.InvariantCulture, "POSSESS refused {0}: state={1}, brain={2}, possessed={3}, active={4}, layer={5};",
+                slig.gameObject.name, slig.State, slig.Brain, slig.IsPossessed, slig.isActiveAndEnabled, slig.gameObject.layer);
+            foreach (var collider in slig.GetComponentsInChildren<Collider>(true))
+            {
+                text.AppendFormat(CultureInfo.InvariantCulture, " [{0} {1} layer={2} trigger={3} on={4}]",
+                    collider.GetIl2CppType().Name, collider.gameObject.name, collider.gameObject.layer, collider.isTrigger,
+                    collider.enabled && collider.gameObject.activeInHierarchy);
+            }
+
+            var seen = 0;
+            foreach (var collider in Physics.OverlapSphere(centre, 0.5f, ~0, QueryTriggerInteraction.Collide))
+            {
+                var owner = collider.GetComponentInParent<global::PantsSlig>();
+                if (owner != null && owner.GetInstanceID() == slig.GetInstanceID()) seen++;
+            }
+            text.Append($" own search finds {seen} of its colliders");
+            Probe.Note(text.ToString());
         }
 
         // The middle of the slig's solid body; its transform sits at its feet.
