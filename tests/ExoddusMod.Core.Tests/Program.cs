@@ -213,5 +213,33 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
     Check(rich.Split((char)10).Length == 2);                 // header line plus one entry
 }
 
+// TargetChoice_NearestVisibleOnScreenWins
+{
+    var abe = new ScreenPoint(0.2f, 0.5f, 10f);
+    var order = TargetChoice.Order(abe, new[] {
+        new ScreenPoint(0.9f, 0.5f, 5f),     // 0: visible, far on screen
+        new ScreenPoint(0.3f, 0.5f, 80f),    // 1: visible, near on screen but deep in the background
+        new ScreenPoint(1.2f, 0.5f, 10f),    // 2: off screen
+        new ScreenPoint(0.25f, 0.5f, -3f) }, // 3: behind the camera
+        16f / 9f);
+    Check(order.SequenceEqual(new[] { 1, 0 }));
+    // aspect: 0.2 across a wide screen is farther than 0.3 up it
+    Check(TargetChoice.Order(abe, new[] { new ScreenPoint(0.4f, 0.5f, 1f), new ScreenPoint(0.2f, 0.8f, 1f) }, 16f / 9f)
+        .SequenceEqual(new[] { 1, 0 }));
+}
+// PossessionAttempt_TriesEachTargetThenGivesUp
+{
+    var a = new PossessionAttempt(2);
+    Check(!a.Active && a.NextFrame() == null);
+    a.Start(new[] { 4, 7 });
+    Check(a.NextFrame() == 4); Check(a.NextFrame() == 4);
+    Check(a.NextFrame() == 7); Check(a.NextFrame() == 7);
+    Check(a.NextFrame() == null && !a.Active);
+    a.Start(new[] { 1 }); a.Stop();
+    Check(a.NextFrame() == null);
+    a.Start(Array.Empty<int>());
+    Check(!a.Active);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
