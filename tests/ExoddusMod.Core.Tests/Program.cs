@@ -375,5 +375,15 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(ForegroundAim.Shot(muzzle, spot, 100f, startNearTarget: true).Start == V(20 - ForegroundAim.HitWindow, 0, 0));
 }
 
+// Gunner_TheGamesStoredFacingFollowsTheBodyHoweverThePlatformPathRuns
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    Check(Gunner.FacesAlongPath(V(1, 0, 0), V(1, 0, 0)));
+    Check(!Gunner.FacesAlongPath(V(-1, 0, 0), V(1, 0, 0)));
+    Check(!Gunner.FacesAlongPath(V(1, 0, 0), V(-1, 0, 0)));           // a path laid out right-to-left: "mirrored"
+    Check(Gunner.FacesAlongPath(V(-1, 0, 0), V(-1, 0, 0)));
+    Check(Gunner.FacesAlongPath(V(0.9f, 0, -0.42f), V(1, 0.2f, 0)));  // leaning towards the camera, sloping path
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

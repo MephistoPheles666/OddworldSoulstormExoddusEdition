@@ -144,3 +144,8 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Napló:** jobb gombbal, kamera felé néző testtel a slig állapota folyamatosan `Aim`↔`Turn` között váltott (131 váltás 223 sorban). 0 funkcióhiba.
 **Ok:** a játék célzása a test irányához viszonyít; a mod S-módban a testet a célpont felé, akár egészen a kamera felé forgatta. A pontos belső mechanizmus (melyik ág vált `Turn`-be a letiltott irány-kérdés mellett) nincs teljesen feltárva.
 **Javítás:** a test legfeljebb 25 fokot dől a kamera felé (`Gunner.MaxTiltDegrees`), egyenesen lefelé célzásnál tartja az oldalát; a lövedék célpontja változatlanul a célkereszt. Játékban még nem ellenőrzött.
+
+## Gunner mód, 2. próba: az átfordulás rángatózása — gyökérok
+**Megrendelő:** a célzás nagyjából pontos; előtéri célzásnál csak az egyik oldal (a képen zöld) célozható; azon túl rángatózás.
+**Ok (kódból igazolt):** a játék a célzást és a bemenet irányát a `Character.m_PathController.forward` jelzőhöz méri (`+0x248` → `+0x18`; `GetFlatDirection(allowForwardFlip)` csak `forward == false` esetén fordítja meg a pályairányt). A mod csak a testet forgatta, a jelzőt nem, ezért a játék a másik oldalon folyamatosan vissza akart fordulni. Ez a korábban látott „tükrözött irányítást” is megmagyarázhatja (következtetés). A 25 fokos dőléskorlát nem a gyökérokot kezelte.
+**Javítás:** a mod a testtel együtt a `forward` jelzőt is beállítja (`Gunner.FacesAlongPath`), már a slig `OddUpdate`-je előtt. Játékban még nem ellenőrzött.

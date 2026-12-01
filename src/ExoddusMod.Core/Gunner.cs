@@ -57,6 +57,13 @@ namespace ExoddusMod.Core
             return atNearPlatform ? Lean(side, level / distance) : side;
         }
 
+        /// <summary>
+        /// The game stores which way a character faces as "along its platform path or against it", and aims by that,
+        /// not by the body. This is the value that matches a body heading.
+        /// </summary>
+        public static bool FacesAlongPath(Vector3 heading, Vector3 pathDirection)
+            => heading.X * pathDirection.X + heading.Z * pathDirection.Z > 0f;
+
         private static Vector3 Lean(Vector3 side, Vector3 towards)
         {
             var across = towards - side * Vector3.Dot(towards, side);

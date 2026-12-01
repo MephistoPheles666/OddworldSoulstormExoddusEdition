@@ -137,6 +137,8 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
                 _unpossessedFrames = 0;
+                // Before the game's own update, so that its aiming already sees the side chosen for this frame.
+                DistantSligAim.Face(__instance);
                 // Nothing puts it back any more: the trace shows whether anything still gets past the pin.
                 TraceMovement(__instance);
             });

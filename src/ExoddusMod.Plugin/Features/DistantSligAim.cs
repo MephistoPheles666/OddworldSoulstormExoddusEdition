@@ -66,8 +66,24 @@ namespace ExoddusMod.Plugin.Features
                 _facing == null ? (NumericsVector?)null : ToNumerics(_facing.Value));
             if (wanted != null) _facing = ToUnity(wanted.Value);
 
+            if (_facing == null) return;
+
             // Re-applied every frame: the game would otherwise turn it back to its own idea of the heading.
-            if (_facing != null) slig.transform.rotation = Quaternion.LookRotation(_facing.Value, Vector3.up);
+            slig.transform.rotation = Quaternion.LookRotation(_facing.Value, Vector3.up);
+            AgreeOnFacing(slig, ToNumerics(_facing.Value));
+        }
+
+        // The game aims (and reads the movement keys) by its stored "along the platform path or against it" flag,
+        // not by the body. Left behind, it keeps trying to turn the slig back: the aiming flickers.
+        private static void AgreeOnFacing(global::PantsSlig slig, NumericsVector heading)
+        {
+            var path = slig.m_PathController;
+            if (path == null) return;
+            var along = Gunner.FacesAlongPath(heading, ToNumerics(path.GetFlatDirection(false)));   // false: unflipped
+            if (path.forward == along) return;
+            path.forward = along;
+            if (Notes.ShouldLog("facing", Time.realtimeSinceStartup, out _))
+                Probe.Note($"GUNNER facing flag set to forward={along} (state={slig.State})");
         }
 
         private static void AfterSligBullet(global::Projectile __instance, global::ShootingSlig slig)
