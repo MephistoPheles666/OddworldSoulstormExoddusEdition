@@ -491,6 +491,7 @@ namespace ExoddusMod.Plugin.Features
         // Mines and barrels. (Thrown explosives are counted where they strike; orbs do not set each other off.)
         private static void AfterExplosive(global::Explosive __instance)
         {
+            Guard.Run(Feature, () => SmokeKeeper.Record(__instance.CentrePoint));
             Guard.Run(Feature, () =>
             {
                 if (__instance.TryCast<global::ChantSuppressor>() != null) return;

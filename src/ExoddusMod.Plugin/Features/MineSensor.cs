@@ -98,6 +98,18 @@ namespace ExoddusMod.Plugin.Features
             return null;
         }
 
+        /// <summary>The mines lying on the ground, with where they are, for the fire watch.</summary>
+        public static IEnumerable<(global::Explosive Mine, Vector3 Centre)> GroundMines()
+        {
+            Refresh();
+            foreach (var target in Targets)
+                if (target.OnTheGround && target.Mine != null && target.Mine.isActiveAndEnabled)
+                {
+                    TryCentre(target, out var centre);
+                    yield return (target.Mine, centre);
+                }
+        }
+
         private static void Refresh()
         {
             if (Time.realtimeSinceStartup < _nextRefresh) return;

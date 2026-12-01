@@ -8,6 +8,9 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
+        /// <summary>A burning patch on the ground under or beside a mine sets it off, unless it is frozen.</summary>
+        public static bool FireOnGroundSetsOff(bool onFire, bool frozen) => onFire && !frozen;
+
         public const float FoamSeconds = 6f;       // of extinguisher foam on a ground mine
         public const float FrozenSeconds = 30f;    // and it is inert for this long
 

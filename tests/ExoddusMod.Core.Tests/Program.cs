@@ -991,5 +991,25 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!foam.Frozen(frozenAt + 1f) && foam.Sprayed == 0f);
 }
 
+// Blast_ThingsThatNeedToSurviveItAreHeldFor_ASecondAndAHalf_WithinReach
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var blasts = new BlastWindow();
+    Check(!blasts.Active(V(0, 0, 0), 5f));                           // no blast yet
+    blasts.Record(V(0, 0, 0), now: 10f);
+    Check(blasts.Active(V(3, 0, 0), 10.1f));
+    Check(blasts.Active(V(0, 0, BlastWindow.Reach - 0.1f), 11.4f));
+    Check(!blasts.Active(V(BlastWindow.Reach + 0.5f, 0, 0), 10.5f)); // out of reach
+    Check(!blasts.Active(V(3, 0, 0), 10f + BlastWindow.Seconds + 0.05f));   // over
+    blasts.Record(V(50, 0, 0), 20f);
+    Check(blasts.Active(V(50, 1, 0), 20.5f) && !blasts.Active(V(3, 0, 0), 20.5f));
+    Check(BlastWindow.Seconds >= 1f && BlastWindow.Seconds <= 2f);
+}
+// Mines_OpenFireOnTheGroundSetsThemOff
+{
+    Check(MineRules.FireOnGroundSetsOff(onFire: true, frozen: false));
+    Check(!MineRules.FireOnGroundSetsOff(false, false) && !MineRules.FireOnGroundSetsOff(true, true));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

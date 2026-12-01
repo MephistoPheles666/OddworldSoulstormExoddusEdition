@@ -297,3 +297,10 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Sticky:** 0,25-tel a felületbe.
 - **Poroltó (megrendelő: "csak a földi aknák"):** `MineFreezer`: 6 mp összesített hab (`BlobType.Foam`, `FoamClock`) után a földi akna kikapcsol (`IsEnabled=false`, collidereivel együtt, hogy a játék triggerei se működjenek), fehérre fest, 30 mp-re (tervíró döntése, a megrendelő számot nem mondott) tehetetlen, majd visszaáll. Napló: `MINE ... frozen / thawed`.
 - **Játékban nem igazolt.**
+
+## 18. próba (`session-20261201-210844.log`)
+**Megrendelő:** az aknák mind jók (lövés, palack, kő, stb.); égő brew és lángszóró jó, a "lángok" nem; a smoke screen füstje nem marad; a fagyott akna fehér, de csipog és forog.
+- **Aknák:** a naplóban `GPI_Mine_IED`; a `MINE sensor knows` sorok igazolják a találást. Egy aknánál ismétlődően két robbanás (a játék érzékelése és a mod ugyanazt az ütközést látta) — most 0,5 mp-en belül egyszer.
+- **Nyílt láng:** a játék a tüzet csempe-rácson tartja (`BrewGrid.GetData(pos).IsOnFire`); a mod negyedmásodpercenként az akna alatti és melletti pontokat kérdezi (`FlyingMines.FireWatch`). A fagyott akna kivétel. **A "lángok" pontos jelentése (égő talaj, égő karakter, láng-csapda) nem tisztázott; égő karakterre nincs külön kezelés.**
+- **Smoke bomba:** a napló szerint a játék saját érzékelése a bombát az akna ütközőjén töri el, a robbanás elfújja a füstöt. **Javítás:** `SmokeKeeper`: robbanás után 1,5 mp-ig (8 egység körzetben, `BlastWindow`) a bomba törését feltartja, akkor engedi el, ahol fekszik; a mine-t érő bomba maga robbantja az aknát. **Hatása igazolatlan:** lehet, hogy a robbanás a bombát egyéb úton is elpusztítja.
+- **Fagyott akna:** a hab mellett leállítja az akna scriptjeit (`OddBehaviour` kikapcsolva, ezzel a beep és a lámpa-pulzus), animációit (forgás), részecskéit és hangjait (`AkSoundEngine.StopAll`); olvadáskor mindent visszakapcsol. **Nem igazolt, hogy a forgás/csipogás tényleg ezekből jön.**

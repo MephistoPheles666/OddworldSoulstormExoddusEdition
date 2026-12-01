@@ -26,6 +26,8 @@ namespace ExoddusMod.Plugin.Features
             public bool WasEnabled;
             public readonly List<Collider> Switched = new List<Collider>();
             public BrewGoo Frost;
+            public readonly List<Behaviour> Stopped = new List<Behaviour>();      // its scripts and animations
+            public readonly List<ParticleSystem> Paused = new List<ParticleSystem>();
         }
 
         private static readonly Dictionary<int, Frozen> Mines = new Dictionary<int, Frozen>();
@@ -92,6 +94,7 @@ namespace ExoddusMod.Plugin.Features
                     solid.enabled = false;
                     state.Switched.Add(solid);
                 }
+            Stop(state);
             var models = state.Mine.GetComponentsInChildren<Renderer>()
                 .Where(r => r.TryCast<MeshRenderer>() != null || r.TryCast<SkinnedMeshRenderer>() != null);
             state.Frost = BrewGoo.Put(state.Mine.transform, models, Frost, 0.8f);
@@ -100,8 +103,41 @@ namespace ExoddusMod.Plugin.Features
                 MineRules.FrozenSeconds));
         }
 
+        // Switched off, a mine neither beeps nor turns: its own scripts and animations are what do both, and its
+        // sounds are cut. All of it is put back when the frost is gone.
+        private static void Stop(Frozen state)
+        {
+            foreach (var script in state.Mine.GetComponentsInChildren<global::OddBehaviour>())
+                if (script.enabled)
+                {
+                    script.enabled = false;
+                    state.Stopped.Add(script);
+                }
+            foreach (var animation in state.Mine.GetComponentsInChildren<Animator>())
+                if (animation.enabled)
+                {
+                    animation.enabled = false;
+                    state.Stopped.Add(animation);
+                }
+            foreach (var system in state.Mine.GetComponentsInChildren<ParticleSystem>())
+            {
+                system.Pause(true);
+                state.Paused.Add(system);
+            }
+            foreach (var part in state.Mine.GetComponentsInChildren<Transform>())
+                global::AkSoundEngine.StopAll(part.gameObject);
+        }
+
         private static void Thaw(Frozen state)
         {
+            foreach (var part in state.Stopped)
+                if (part != null)
+                    part.enabled = true;
+            state.Stopped.Clear();
+            foreach (var system in state.Paused)
+                if (system != null)
+                    system.Play(true);
+            state.Paused.Clear();
             state.Mine.IsEnabled = state.WasEnabled;
             foreach (var solid in state.Switched)
                 if (solid != null)

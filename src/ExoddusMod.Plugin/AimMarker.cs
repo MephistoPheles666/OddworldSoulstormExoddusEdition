@@ -26,6 +26,8 @@ namespace ExoddusMod.Plugin
         {
             ZapperProof.Reset();
             MineFreezer.Tick();
+            SmokeKeeper.Tick();
+            FlyingMines.FireWatch();
             ZapperOrbs.Tick();
             ItemKeeper.Tick();
             Guard.Run("Gunner", () =>

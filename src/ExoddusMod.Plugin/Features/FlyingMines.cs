@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using ExoddusMod.Core;
 using HarmonyLib;
@@ -35,6 +36,7 @@ namespace ExoddusMod.Plugin.Features
                 postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterFlameMove)));
 
             MineFreezer.Install(harmony);
+            SmokeKeeper.Install(harmony);
 
             // Gunfire: the game's own bullet ray is not known to see mines, so each frame's flight is checked here.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "OddUpdate"),
@@ -139,6 +141,8 @@ namespace ExoddusMod.Plugin.Features
                 // where it lands.
                 if (!MineRules.ReleasesSmoke(__instance.ItemID.ToString()))
                     __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
+                else
+                    SmokeKeeper.Hold(__instance);
                 Detonate(mine, $"thrown {__instance.gameObject.name}");   // in case the game's handler did not report it
 
                 if (body != null && !body.isKinematic && __instance.gameObject.activeInHierarchy)
@@ -161,9 +165,45 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
+        private const float OnceWithin = 0.5f;           // seconds in which a mine goes off only once
+        private static readonly Dictionary<int, float> LastBlew = new Dictionary<int, float>();
+        private static float _nextFireLook;
+
+        /// <summary>
+        /// Open fire on the ground (burning brew, flames) sets a mine off when it burns under or beside it. The game
+        /// keeps its fire in a grid of tiles, asked here a few times a second about the spots around each mine.
+        /// </summary>
+        public static void FireWatch()
+        {
+            if (Time.realtimeSinceStartup < _nextFireLook) return;
+            _nextFireLook = Time.realtimeSinceStartup + 0.25f;
+            Guard.Run(Feature, () =>
+            {
+                foreach (var (mine, centre) in MineSensor.GroundMines().ToList())
+                {
+                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(centre), !mine.IsEnabled)) continue;
+                    Detonate(mine, "fire on the ground");
+                }
+            });
+        }
+
+        // Under the mine and a step to either side, where flames on the floor would be.
+        private static bool OnFireAround(Vector3 centre)
+        {
+            foreach (var spot in new[] { Vector3.zero, Vector3.down * 0.6f, Vector3.forward * 0.9f, Vector3.back * 0.9f,
+                         Vector3.right * 0.9f, Vector3.left * 0.9f })
+                if (global::BrewGrid.GetData(centre + spot).IsOnFire) return true;
+            return false;
+        }
+
         internal static void Detonate(global::Explosive mine, string cause)
         {
             if (!MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
+
+            // The game's own sensing and the mod's can both see one and the same strike: once is enough.
+            var id = mine.GetInstanceID();
+            if (LastBlew.TryGetValue(id, out var before) && Time.time - before < OnceWithin) return;
+            LastBlew[id] = Time.time;
 
             // What the game does when a mine's fuse runs out, without the fuse: the pending flag stays up during
             // the explosion so that the mine's own blast cannot set it off a second time.
