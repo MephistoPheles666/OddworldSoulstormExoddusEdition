@@ -20,6 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
+        private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it
         private const float SmallestStep = 0.02f;
         private const float ForgetAfterSeconds = 0.5f;   // a longer gap: the pooled object has been reused
         private const float SameContact = 1.5f;          // one throw counts once
@@ -51,6 +52,8 @@ namespace ExoddusMod.Plugin.Features
             public bool DestroyedAtCheckpoint;
             public float StruckAt = float.NegativeInfinity;   // by something thrown
             public GameObject Fire;
+            public BrewCoat Brew = new BrewCoat();
+            public GameObject Coat;
             public readonly List<Renderer> HiddenModels = new List<Renderer>();
             public readonly List<Collider> HiddenColliders = new List<Collider>();
         }
@@ -81,8 +84,6 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(ZapperOrbs), nameof(BeforeObjectIsStored)));
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "OddFixedUpdate"),
                 prefix: new HarmonyMethod(typeof(ZapperOrbs), nameof(BeforeThrownStep)));
-            harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HandleEnvironmentHitV2"),
-                postfix: new HarmonyMethod(typeof(ZapperOrbs), nameof(AfterThrownHit)));
             var instead = new HarmonyMethod(typeof(ZapperOrbs), nameof(BeforeGameBreaks));
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HandleEnvironmentHitV2"), prefix: instead);
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "BreakFromImpact"), prefix: instead);
@@ -145,7 +146,15 @@ namespace ExoddusMod.Plugin.Features
                 }
 
                 foreach (var orb in Orbs.Values)
-                    if (orb.It != null && orb.Fire != null) orb.Fire.transform.position = Centre(orb);
+                {
+                    if (orb.It == null) continue;
+                    if (orb.Fire != null) orb.Fire.transform.position = Centre(orb);
+                    if (orb.Coat != null) orb.Coat.transform.position = Centre(orb);
+                }
+
+                foreach (var orb in Orbs.Values.ToList())
+                    if (orb.It != null && !orb.Destroyed && orb.Brew.BlowsUp(now))
+                        Harm(orb, OrbRules.BlastShare, "the burning brew");
 
                 foreach (var orb in Orbs.Values.ToList())
                     if (orb.It != null && !orb.Destroyed && orb.Flame.IsBurningAt(now))
@@ -180,18 +189,6 @@ namespace ExoddusMod.Plugin.Features
                 var body = __instance.GetComponent<Rigidbody>();
                 var arriving = body != null ? body.velocity : (to - from.Value) / Time.fixedDeltaTime;
                 Strike(orb, __instance, impact, normal, arriving, body);
-            });
-        }
-
-        // The game itself noticed the throw striking something that belongs to an orb.
-        private static void AfterThrownHit(global::ThrowablePickup __instance, Transform hitTransform)
-        {
-            Guard.Run(Feature, () =>
-            {
-                if (hitTransform == null) return;
-                var orb = OrbWith(hitTransform);
-                if (orb == null || orb.Destroyed || !FirstContact(__instance, orb)) return;
-                Count(orb, __instance, __instance.ItemID.ToString());
             });
         }
 
@@ -253,6 +250,7 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} struck by {1} (harm so far {2:F2})",
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
+            Brew(orb, pickup, item);
             if (OrbRules.PopsOnContact(item))
             {
                 var pop = EffectCopy.Make(MineBurst(orb), Surface(orb, pickup.transform.position), false,
@@ -277,9 +275,29 @@ namespace ExoddusMod.Plugin.Features
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
             ShowBreaking(pickup, at);
+            Brew(orb, pickup, item);
             pickup.RemoveFromGameWorld();
-            if (OrbRules.SetsItOnFire(item)) SetOnFire(orb);
+            if (OrbRules.SetsItOnFire(item) && !orb.Brew.Burning) SetOnFire(orb, OrbRules.BurningSeconds);
             if (OrbRules.IsThrownExplosive(item)) Harm(orb, ShareOf(orb, item), item);
+        }
+
+        // Brew coats the orb; a flare striking a coated one lights it.
+        private static void Brew(Orb orb, global::ThrowablePickup pickup, string item)
+        {
+            var wasCoated = orb.Brew.Coated;
+            var lit = orb.Brew.Strike(item, Time.time);
+            if (!wasCoated && orb.Brew.Coated)
+            {
+                Probe.Note($"ORB {Name(orb)} is coated in brew");
+                var bottle = pickup.TryCast<global::BottlePickup>();
+                orb.Coat = EffectCopy.Make(bottle == null ? null : bottle.characterSplashPrefab, Centre(orb), true,
+                    "brew coat", OrbRules.CoatSize);
+                if (orb.Coat != null) Guard.Run(Feature, () => bottle.SetSplashColor(orb.Coat, bottle.liquidColor));
+            }
+            if (!lit) return;
+            Probe.Note($"ORB {Name(orb)}: the brew on it is set alight, it blows up in {OrbRules.BrewBurnSeconds:F0} s");
+            PutOutFire(orb);
+            SetOnFire(orb, OrbRules.BrewBurnSeconds + 5f);
         }
 
         private static void ShowBreaking(global::ThrowablePickup pickup, Vector3 at)
@@ -300,9 +318,11 @@ namespace ExoddusMod.Plugin.Features
             var theGames = true;
             Guard.Run(Feature, () =>
             {
-                if (hitTransform == null || !OrbRules.SwallowedByOrb(__instance.ItemID.ToString())) return;
-                var orb = OrbWith(hitTransform);
-                if (orb == null || orb.Destroyed) return;
+                if (!OrbRules.SwallowedByOrb(__instance.ItemID.ToString())) return;
+                // By where the bottle is, not by what it ran into: colliders grouped with an orb reach far from it.
+                var at = __instance.transform.position;
+                var orb = FindHit(at, at, __instance.transform, AtTheOrb, out _, out _);
+                if (orb == null) return;
                 theGames = false;
                 if (FirstContact(__instance, orb))
                     Swallow(orb, __instance, __instance.ItemID.ToString(), __instance.transform.position);
@@ -445,6 +465,7 @@ namespace ExoddusMod.Plugin.Features
 
             orb.Destroyed = true;
             Probe.Note($"ORB {Name(orb)} destroyed by {by}");
+            WashOff(orb);
             if (orb.Greeter != null) Guard.Run(Feature, () => orb.Greeter.StopAudio());
             PutOutFire(orb);
             // The game's own blast, as its damage routine would set it off. It does not remove the orb by itself.
@@ -537,7 +558,7 @@ namespace ExoddusMod.Plugin.Features
         }
 
         // A burning brewnade leaves the orb alight for a while: the looks of the game's own fire, carried along.
-        private static void SetOnFire(Orb orb)
+        private static void SetOnFire(Orb orb, float seconds)
         {
             if (orb.Fire != null) return;
             var grid = Object.FindObjectOfType<global::BrewGrid>();
@@ -548,7 +569,14 @@ namespace ExoddusMod.Plugin.Features
                 return;
             }
             orb.Fire = EffectCopy.Make(fire.gameObject, Centre(orb), true, "orb fire", OrbRules.FireSize);
-            if (orb.Fire != null) Object.Destroy(orb.Fire, OrbRules.BurningSeconds);
+            if (orb.Fire != null) Object.Destroy(orb.Fire, seconds);
+        }
+
+        private static void WashOff(Orb orb)
+        {
+            if (orb.Coat != null) Object.Destroy(orb.Coat);
+            orb.Coat = null;
+            orb.Brew = new BrewCoat();
         }
 
         private static void PutOutFire(Orb orb)
@@ -622,6 +650,7 @@ namespace ExoddusMod.Plugin.Features
                 if (!Orbs.TryGetValue(__instance.GetInstanceID(), out var orb)) return;
                 OnTheirWay.RemoveAll(thrown => thrown.Orb == orb);
                 PutOutFire(orb);
+                WashOff(orb);
                 if (orb.DestroyedAtCheckpoint) return;
                 if (orb.Destroyed) Probe.Note($"ORB {Name(orb)} is back with the checkpoint");
                 Revive(orb);
@@ -712,12 +741,6 @@ namespace ExoddusMod.Plugin.Features
             if (!Notes.ShouldLog($"miss:{what}:{why}", Time.realtimeSinceStartup, out _)) return;
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB miss {0} vs {1}: {2} at {3:F2} (hit radius {4:F2})",
                 what, Name(orb), why, distance, orb.Radius));
-        }
-
-        private static Orb OrbWith(Transform part)
-        {
-            Refresh();
-            return Orbs.Values.FirstOrDefault(orb => orb.It != null && part.IsChildOf(orb.Whole));
         }
 
         // What moves when the orb moves, for things that stick to it.

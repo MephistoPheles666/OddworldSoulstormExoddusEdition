@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using ExoddusMod.Core;
 using UnityEngine;
 
 namespace ExoddusMod.Plugin.Features
@@ -25,8 +26,7 @@ namespace ExoddusMod.Plugin.Features
             {
                 foreach (var part in copy.GetComponentsInChildren<Component>(true).Reverse())
                 {
-                    // A burst keeps no lamp: without its script it would not fade but glow on, a red patch in the air.
-                    if (part == null || (IsLooks(part) && (keepGoing || part.TryCast<Light>() == null))) continue;
+                    if (part == null || EffectParts.Keep(part.GetIl2CppType().Name, keepGoing)) continue;
                     if (pass == 0) removed.Add(part.GetIl2CppType().Name);
                     Object.DestroyImmediate(part);
                 }
@@ -73,10 +73,5 @@ namespace ExoddusMod.Plugin.Features
                 main.startSpeedMultiplier *= size;
             }
         }
-
-        private static bool IsLooks(Component part)
-            => part.TryCast<Transform>() != null || part.TryCast<ParticleSystem>() != null
-               || part.TryCast<ParticleSystemRenderer>() != null || part.TryCast<MeshFilter>() != null
-               || part.TryCast<MeshRenderer>() != null || part.TryCast<Light>() != null;
     }
 }

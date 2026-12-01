@@ -13,6 +13,8 @@ namespace ExoddusMod.Core
         public const float FlameSeconds = 3f;        // of flamethrower, all together
         public const float BurningSeconds = 120f;    // how long it stays alight after a brewnade
 
+        public const float BrewBurnSeconds = 60f;    // brew coat set alight by a flare: this long, then it blows up
+        public const float CoatSize = 0.5f;          // of the game's brew splash, dripping off a coated orb
         public const float FireSize = 0.35f;         // of the game fire that is copied onto a burning orb
         public const float PopSize = 0.3f;           // of an explosion, for a stun mine popping on the surface
 
@@ -83,6 +85,29 @@ namespace ExoddusMod.Core
             => item == "BrewBottle" || item == "WaterBottle" || (IsThrownExplosive(item) && item != "StickyFizzyPow");
 
         public static bool SetsItOnFire(string item) => item == "Brewnade";
+    }
+
+    /// <summary>
+    /// A brew bottle leaves an orb (or a Greeter) coated in sticky brew. A flare that strikes it afterwards sets
+    /// it alight, and after a minute of burning it blows up.
+    /// </summary>
+    public sealed class BrewCoat
+    {
+        private float? _litAt;
+
+        public bool Coated { get; private set; }
+        public bool Burning => _litAt != null;
+
+        /// <returns>True the one time the coat catches fire.</returns>
+        public bool Strike(string item, float now)
+        {
+            if (item == "BrewBottle") Coated = true;
+            if (item != "Flare" || !Coated || Burning) return false;
+            _litAt = now;
+            return true;
+        }
+
+        public bool BlowsUp(float now) => _litAt != null && now - _litAt.Value >= OrbRules.BrewBurnSeconds;
     }
 
     /// <summary>The harm one orb has taken so far.</summary>

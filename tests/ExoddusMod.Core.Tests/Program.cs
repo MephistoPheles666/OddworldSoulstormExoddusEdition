@@ -859,5 +859,30 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!HudText.Active(on with { KeepItems = false }).Contains("99 STACKS, ITEMS KEPT"));
 }
 
+// Brew_CoatsAnOrb_AFlareThenSetsItAlight_AndAMinuteLaterItBlowsUp
+{
+    var brew = new BrewCoat();
+    Check(!brew.Strike("Flare", now: 5f) && !brew.Burning);      // a flare on a clean orb does nothing
+    Check(!brew.Coated);
+    Check(!brew.Strike("BrewBottle", 10f));                      // coats it, does not light it
+    Check(brew.Coated && !brew.Burning && !brew.BlowsUp(500f));  // and sticky it stays
+    Check(!brew.Strike("Rock", 11f) && !brew.Strike("WaterBottle", 12f));
+    Check(brew.Strike("Flare", 20f));                            // now it catches fire
+    Check(brew.Burning);
+    Check(!brew.Strike("Flare", 30f));                           // already alight: the minute does not start again
+    Check(!brew.BlowsUp(20f + OrbRules.BrewBurnSeconds - 0.1f));
+    Check(brew.BlowsUp(20f + OrbRules.BrewBurnSeconds));
+    Check(OrbRules.BrewBurnSeconds == 60f);
+}
+// EffectCopy_ABurstKeepsParticlesOnly
+{
+    // what is animated by the removed scripts would stay as it starts: lamps as a red glow, flash sheets as a white film
+    Check(EffectParts.Keep("ParticleSystem", lasting: false) && EffectParts.Keep("ParticleSystemRenderer", false));
+    Check(EffectParts.Keep("Transform", false));
+    Check(!EffectParts.Keep("Light", false) && !EffectParts.Keep("MeshRenderer", false) && !EffectParts.Keep("MeshFilter", false));
+    Check(EffectParts.Keep("Light", true) && EffectParts.Keep("MeshRenderer", true));     // a lasting fire keeps them
+    Check(!EffectParts.Keep("Explosion", true) && !EffectParts.Keep("SphereCollider", false));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
