@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text;
 using ExoddusMod.Core;
@@ -28,6 +29,7 @@ namespace ExoddusMod.Plugin.Features
         private static readonly HashSet<int> Described = new HashSet<int>();
         private static readonly CallGate NearMisses = new CallGate(40, 1.0);
         private static float _nextRefresh;
+        private static string _knownKinds;
 
         /// <summary>The mine this stretch of flight hits, or null; also where it first touches it.</summary>
         /// <param name="groundMines">Whether the mines lying on the ground count too (for thrown things, not shots).</param>
@@ -85,8 +87,8 @@ namespace ExoddusMod.Plugin.Features
                 if (collider.transform.IsChildOf(target)) continue;
                 if (flyingObject != null && collider.transform.IsChildOf(flyingObject)) continue;
                 if (collider.GetComponentInParent<global::Character>() != null) continue;
-                if (collider.GetComponentInParent<global::FlyingMine>() != null) continue;
-                if (collider.GetComponentInParent<global::ProximityMine>() != null) continue;
+                var explosive = collider.GetComponentInParent<global::Explosive>();
+                if (explosive != null && MineRules.MineKinds.Contains(explosive.GetIl2CppType().Name)) continue;
                 if (collider.GetComponentInParent<global::ChantSuppressor>() != null) continue;
                 if (collider.GetComponentInParent<global::MovementDetector>() != null) continue;
                 var name = collider.gameObject.name;
@@ -102,9 +104,22 @@ namespace ExoddusMod.Plugin.Features
             _nextRefresh = Time.realtimeSinceStartup + RefreshSeconds;
 
             Targets.Clear();
+            // Mines come in several kinds, all of them explosives: they are found by the kind's name.
             var mines = new List<(global::Explosive Mine, bool OnTheGround)>();
-            foreach (var mine in Object.FindObjectsOfType<global::FlyingMine>()) mines.Add((mine, false));
-            foreach (var mine in Object.FindObjectsOfType<global::ProximityMine>()) mines.Add((mine, true));
+            var counts = new SortedDictionary<string, int>();
+            foreach (var explosive in Object.FindObjectsOfType<global::Explosive>())
+            {
+                var kind = explosive.GetIl2CppType().Name;
+                if (!MineRules.MineKinds.Contains(kind)) continue;
+                mines.Add((explosive, MineRules.IsOnTheGround(kind)));
+                counts[kind] = counts.TryGetValue(kind, out var n) ? n + 1 : 1;
+            }
+            var known = string.Join(", ", counts.Select(pair => $"{pair.Key} x{pair.Value}"));
+            if (known != _knownKinds)
+            {
+                _knownKinds = known;
+                Probe.Note($"MINE sensor knows: {(known.Length == 0 ? "no mines" : known)}");
+            }
             foreach (var (mine, onTheGround) in mines)
             {
                 var models = new List<Renderer>();

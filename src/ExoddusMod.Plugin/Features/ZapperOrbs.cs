@@ -20,7 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
-        private const float StickDeeper = 0.1f;          // a sticky bomb sits this far into the surface
+        private const float StickDeeper = 0.25f;         // a sticky bomb sits this far into the surface
         private const float BulletReach = MeshShape.ShotSize - MeshShape.ThrownSize;   // a bullet is smaller than a throw
         private const float SoundLasts = 8f;
         private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it

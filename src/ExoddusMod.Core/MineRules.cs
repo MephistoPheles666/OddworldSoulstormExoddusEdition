@@ -11,8 +11,24 @@ namespace ExoddusMod.Core
         /// <summary>The longest distance a shot, rocket or flame can have flown in one frame and still be one flight.</summary>
         public const float LongestFlightPerFrame = 100f;
 
-        /// <summary>Burning drops, the sligs' and Abe's, set a mine off; water, foam and brew do not.</summary>
-        public static bool FlameSetsOffMines(string blobType) => blobType == "Fire" || blobType == "AbeFlameThrower";
+        /// <summary>
+        /// Burning drops set a mine off: the sligs' and Abe's flames, and any other drop that is on fire. Water, foam and
+        /// brew that is not alight do not.
+        /// </summary>
+        public static bool FlameSetsOffMines(string blobType, bool onFire = false)
+            => onFire || blobType == "Fire" || blobType == "AbeFlameThrower";
+
+        /// <summary>The game's kinds of mine: they are all explosives, and the mod finds them by these names.</summary>
+        public static readonly System.Collections.Generic.HashSet<string> MineKinds =
+            new System.Collections.Generic.HashSet<string> { "FlyingMine", "ProximityMine", "TimedMine", "ToggleMine" };
+
+        public static bool IsOnTheGround(string kind) => kind != "FlyingMine";
+
+        /// <summary>
+        /// A smoke bomb that broke in the blast would have its smoke blown away. It bounces off instead and breaks
+        /// wherever it lands, as it would anywhere.
+        /// </summary>
+        public static bool ReleasesSmoke(string item) => item == "SmokeScreen" || item == "SmokeScreenKnockout";
 
         /// <summary>
         /// Solid to the game's tests but not to the eye or to a throw: what hides characters from sight.

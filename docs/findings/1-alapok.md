@@ -288,3 +288,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Most a **földi aknákat** (`ProximityMine`) is felrobbantják a lövések (korábban csak dobott tárgyak), a lebegőket pedig a rakéta, az aknavető és a láng is. A lövedékenkénti szakaszhatár 30 -> 100 egység (a gyors golyók egy képkocka alatt 33-at tesznek meg).
 - Az aknavető/rakéta saját robbanása a játék láncrobbanásán át eddig is hathatott; ezt nem vizsgáltuk. A kiindulási hely hibája (újrahasznosított lövedék első képkockája) a rövid ideig tartó emlékkel ki van védve, de a lövedékobjektumok `OnEnterPool`-jára nincs külön hook.
 - **Játékban nem igazolt.**
+
+## 17. próba (`session-20261201-205006.log`) — aknák
+**Megrendelő:** a minigunos és a repülő slig lövése nem robbantja az aknát; kő, candy, smoke bomb, stun mine, flare, brewnade, fizzy pop/pow igen; vizes és brew palack nem; a smoke bombák füstje nem marad ott; a poroltó 6 mp után állítsa meg ("lefagy"); a flamethrower és az alap tűzérintés azonnal robbantson; a sticky fizzy pow még közelebb.
+- **Ok (napló):** a naplóban **egyetlen `MINE` sor sincs** — a mod aknakeresője egyetlen földi aknát sem ismert. A kövek és társai a játék saját `OnTriggerEnter`-én át robbantották őket. A földi akna nem (csak) `ProximityMine`: a játékban `FlyingMine`, `ProximityMine`, `TimedMine`, `ToggleMine` van, mind `Explosive`. (A robbanás-effekt `FX_Explosion_IED`.) **Javítás:** az aknákat az `Explosive` leszármazottak közül a fajta neve alapján keresi (`MineRules.MineKinds`); napló: `MINE sensor knows: ...`. A golyók, rakéták, láng és a dobott tárgyak (palackok is) ezen át hatnak.
+- **Láng:** bármely égő csepp (`mIsOnFire`), nem csak a `Fire`/`AbeFlameThrower` típus.
+- **Smoke bomba:** az aknánál nem törik el a robbanásban (a robbanás szele elfújná a füstöt); lepattan, és ott füstöl, ahol földet ér. A játék saját ütközése ezt nem érinti.
+- **Sticky:** 0,25-tel a felületbe.
+- **Poroltó:** nincs megvalósítva, kérdés a megrendelőhöz (kit fagyasszon le, meddig). Két javasolt hely: a lebegő aknák mozgása `FlyingMine.m_cSpeed`/`m_isPaused`, a Greeter `rollSpeed`.
+- **Játékban nem igazolt.**

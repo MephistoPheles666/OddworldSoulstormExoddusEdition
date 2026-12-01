@@ -52,7 +52,7 @@ namespace ExoddusMod.Plugin.Features
 
         private static void AfterFlameMove(global::BaseBlob __instance)
         {
-            if (MineRules.FlameSetsOffMines(__instance.mType.ToString())) AfterFlight(__instance, "flames");
+            if (MineRules.FlameSetsOffMines(__instance.mType.ToString(), __instance.mIsOnFire)) AfterFlight(__instance, "flames");
         }
 
         // Whatever flies by, each frame's stretch of its flight is tried against the mines.
@@ -133,7 +133,10 @@ namespace ExoddusMod.Plugin.Features
 
                 __instance.transform.position = impact;
                 LastSeen[id] = (impact, now);
-                __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
+                // A smoke bomb broken here would have its smoke blown away by the blast: it bounces off and smokes
+                // where it lands.
+                if (!MineRules.ReleasesSmoke(__instance.ItemID.ToString()))
+                    __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
                 Detonate(mine, $"thrown {__instance.gameObject.name}");   // in case the game's handler did not report it
 
                 if (body != null && !body.isKinematic && __instance.gameObject.activeInHierarchy)
@@ -151,9 +154,8 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (hitTransform == null) return;
-                global::Explosive mine = hitTransform.GetComponentInParent<global::FlyingMine>();
-                if (mine == null) mine = hitTransform.GetComponentInParent<global::ProximityMine>();
-                if (mine != null) Detonate(mine, "thrown object");
+                var mine = hitTransform.GetComponentInParent<global::Explosive>();
+                if (mine != null && MineRules.MineKinds.Contains(mine.GetIl2CppType().Name)) Detonate(mine, "thrown object");
             });
         }
 

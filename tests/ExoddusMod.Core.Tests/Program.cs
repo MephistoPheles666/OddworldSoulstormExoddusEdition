@@ -955,8 +955,18 @@ Check(!ForegroundAim.Active(true, true, false));
 // Mines_FlamesAndAllSligShotsSetThemOff
 {
     Check(MineRules.FlameSetsOffMines("Fire") && MineRules.FlameSetsOffMines("AbeFlameThrower"));   // sligs' and Abe's flames
+    Check(MineRules.FlameSetsOffMines("Brew", onFire: true) && MineRules.FlameSetsOffMines("Water", true));   // any burning drop
+    Check(!MineRules.FlameSetsOffMines("Brew", onFire: false));
     Check(!MineRules.FlameSetsOffMines("Water") && !MineRules.FlameSetsOffMines("Foam") && !MineRules.FlameSetsOffMines("Brew"));
     Check(MineRules.LongestFlightPerFrame >= 100f);          // the fastest bullets cover over thirty units in a frame
+}
+
+// Mines_SmokeBombsAreNotBrokenInTheBlast_ButBounceAwayAndSmokeLater
+{
+    Check(MineRules.ReleasesSmoke("SmokeScreen") && MineRules.ReleasesSmoke("SmokeScreenKnockout"));
+    Check(!MineRules.ReleasesSmoke("Rock") && !MineRules.ReleasesSmoke("Flare"));
+    Check(MineRules.MineKinds.SetEquals(new[] { "FlyingMine", "ProximityMine", "TimedMine", "ToggleMine" }));
+    Check(MineRules.IsOnTheGround("ToggleMine") && MineRules.IsOnTheGround("ProximityMine") && !MineRules.IsOnTheGround("FlyingMine"));
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
