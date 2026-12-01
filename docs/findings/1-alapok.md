@@ -161,3 +161,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Igazolt (napló):** a lefelé célzás javítása működik. A menüs súgó **soha nem jelent meg**: `FEATURE ERROR MenuHelp: ArgumentNullException ... LanguageManager.GetText ... TMP_Text.get_text` — a játék a feliratok kiolvasását a fordítótáblán vezeti át, a mod pedig a saját panelje szövegét olvasta vissza a beírás előtt. (A korábbi „menüs súgó működik” visszajelzés a visszaolvasás bevezetése előtti változatra vonatkozott.)
 **Javítás:** a mod megjegyzi, mit írt ki, sosem olvassa vissza. F4 a menüs leírást is elrejti (`HelpText.ShownInMenu`). A kijelző fekete körvonala a képeken nem látszott: most 8 eltolt fekete másolat rajzolja.
 **Mélység — ok:** S-sel a mod csak az Abe sávjától legfeljebb 5 egységre eső felületet vette célba, minden mást Abe síkjára vetített. **Javítás:** S-sel előbb a célkereszt alatti szereplő vagy lebegő akna számít, bármilyen mélységben (`AimTargets`, 14 px ráhagyás), utána a régi szabály. S nélkül nincs változás. Játékban még nem ellenőrzött.
+
+## Billentyűzetes feliratok — feltárás
+- A feliratokban a gombikon szövegjelölő: `<sprite="InputButton" name="Face_Left">`. Minden ilyen a `PlatformSpriteSwapper.SwapControls(TMP_Text, bool, PlatformSpriteSet)` függvényen megy át, amely csak PS4/PS5/Xbox ikont tud (interakciós buborék, súgóablak, betöltés, láblécek, irányítás-ábra feliratai).
+- A játékban van kész `SwapControlsToKeyboard` + `OddInput.GetKeyboardButtonNameForAction`, **egyetlen közvetlen hívó nélkül** (teljes kódkeresés). A jelölő → művelet táblát a mod ebből olvasta ki (szövegliterálok: IL2CPP metadata usage). A függvény csak a billentyűzet-kiosztást nézi (`GetMap(Keyboard, 0)`), az egeret nem: azt a mod a Rewired egértérképéből kérdezi le.
+- `OddInput.isUsingKeyboard`: igaz, ha az utoljára használt eszköz nincs, billentyűzet vagy egér.
+- Az irányítás-ábra „PC” változata (`abeScreenPC`) maga is Xbox-kontrollert rajzol; billentyűzetes ábra nincs. Csak a feliratai cserélődnek.
+- Nem érinti: a `SwapControls(Image, ...)` képes gombikonokat.
+- Megvalósítás: `KeyboardPrompts` (Core, tesztelve) + `KeyboardPromptIcons` hook; kapcsoló: `[Features] KeyboardPrompts`. A napló `PROMPT binding ...` és `PROMPT no key found ...` sorai mutatják a hozzárendelést. **Játékban még nem ellenőrzött.**
+- Pontosítás a menüs súgó hibájához: a játék `TMP_Text.get_text`-je a még tartalom nélküli (null) új feliratnál dob kivételt.

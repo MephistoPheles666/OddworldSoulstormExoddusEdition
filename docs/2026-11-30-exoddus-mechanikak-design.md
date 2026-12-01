@@ -143,3 +143,6 @@ A repülő slig (`FlyingSlig`) külön osztály, a gyalogos a `PantsSlig`.
 - Hogyan épül be a célpontváltás a játék megszállási logikájába.
 
 Ha egy funkció a leírt módon nem oldható meg, azt a megrendelővel egyeztetni kell, nem szabad csendben egyszerűsíteni.
+
+## Kiegészítés (2026-12-01): billentyűzetes feliratok
+Ha a játékos billentyűzettel és egérrel játszik, a játék tippjei és gombfeliratai a kontrollerikonok helyett az adott művelethez beállított billentyűt vagy egérgombot mutatják. Kontroller használatakor minden az eredeti.

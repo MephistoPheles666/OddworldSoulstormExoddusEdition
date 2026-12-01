@@ -155,3 +155,8 @@ Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe
 - Játék közben a képernyő tetején kis sárga, fekete körvonalas sor a **bekapcsolt** elemekkel: `SPEED xN` (ha nem 1), `INVINCIBLE`, `ONE-TAP ACTIONS`, `SKIP ANY CUTSCENE` (`HudText`).
 - A főmenü (két oszlop) és a szünetmenü súgója minden gombot és a kapcsolók aktuális állapotát mutatja, élőben frissül.
 - Feliratok angolul, mint a súgó eddig.
+
+## Kiegészítés (2026-12-01, a megrendelő kérése)
+- S + célzás: a célkereszt alatti szereplő vagy lebegő akna bármilyen mélységben célpont (`AimTargets`).
+- F4 a menüs leírást is elrejti; a menüs súgó nem olvassa vissza a saját szövegét.
+- Billentyűzetes feliratok: billentyűzet használatakor a gombikonok helyén a beállított billentyű neve.

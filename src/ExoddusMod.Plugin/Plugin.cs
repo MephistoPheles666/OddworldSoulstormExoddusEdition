@@ -68,8 +68,11 @@ namespace ExoddusMod.Plugin
             var auto = Feature(harmony, "AutoPossession", "Chanting possesses the nearest slig visible on screen, on any platform.",
                 AutoPossession.Install);
 
+            var keys = Feature(harmony, "KeyboardPrompts", "Tooltips show keyboard keys while you use the keyboard.",
+                KeyboardPromptIcons.Install);
+
             // The help lists only what is really running, with the state the switches are in now.
-            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status());
+            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys);
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 

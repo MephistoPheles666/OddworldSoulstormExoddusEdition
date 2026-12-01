@@ -33,7 +33,8 @@ namespace ExoddusMod.Core
         private const string KeyColour = "#F2C43C";
         private const string TextColour = "#A8A8A8";
 
-        public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status)
+        public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status,
+            bool keys = false)
         {
             var lines = new List<HelpLine>();
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
@@ -51,6 +52,7 @@ namespace ExoddusMod.Core
                 lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));
                 lines.Add(new HelpLine("RMB / S+RMB", "Distant slig: aim aside / near platform"));
             }
+            if (keys) lines.Add(new HelpLine("PROMPTS", "Keyboard keys while you use the keyboard"));
             return lines;
         }
 

@@ -448,5 +448,40 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(HelpText.Lines(true, true, true, true, on).Any(l => l.Key == "F4" && l.Text == "Show mod info: ON"));
 }
 
+// KeyboardPrompts_ControllerIconsInTextBecomeTheBoundKeys
+{
+    static string Token(string name) => $"<sprite=\"InputButton\" name=\"{name}\">";
+    var bound = new Dictionary<string, string>
+    {
+        ["Gameplay/Interact"] = "e", ["Gameplay/Jump"] = "Space", ["Menu/Menu Select"] = "Return",
+        ["Gameplay/Move Up"] = "W", ["Gameplay/Move Left"] = "A", ["Gameplay/Move Down"] = "S", ["Gameplay/Move Right"] = "D",
+        ["Gameplay/Throw"] = "Left Mouse Button", ["Gameplay/Chant"] = "BAD_KEY",
+    };
+    string? Key(string category, string action) => bound.GetValueOrDefault($"{category}/{action}");
+
+    var cure = KeyboardPrompts.Replace(Token("Face_Left") + " CURE MUDOKON", menu: false, Key);
+    Check(cure.Text == "<b>[E]</b> CURE MUDOKON" && cure.Missing.Count == 0);     // the owner's example
+    Check(KeyboardPrompts.Replace(Token("Face_Down"), false, Key).Text == "<b>[SPACE]</b>");
+    Check(KeyboardPrompts.Replace(Token("Face_Down"), true, Key).Text == "<b>[RETURN]</b>");   // in menus: the menu key
+    Check(KeyboardPrompts.Replace(Token("Face_Left"), true, Key).Text == "<b>[E]</b>");        // no menu binding: gameplay
+    Check(KeyboardPrompts.Replace(Token("LeftStick"), false, Key).Text == "<b>[W/A/S/D]</b>");
+    Check(KeyboardPrompts.Replace(Token("R2"), false, Key).Text == "<b>[LMB]</b>");
+    // aiming with the mouse itself is bound to its two axes
+    Check(KeyboardPrompts.Replace(Token("RightStick"), false, (_, _) => "Mouse Horizontal").Text == "<b>[MOUSE]</b>");
+    Check(KeyboardPrompts.Replace(Token("R2"), false, (_, _) => "Right Mouse Button").Text == "<b>[RMB]</b>");
+    // nothing bound: the icon stays, and it is reported
+    var chant = KeyboardPrompts.Replace(Token("L2") + " / " + Token("Face_Left"), false, Key);
+    Check(chant.Text == Token("L2") + " / <b>[E]</b>");
+    Check(chant.Missing.SequenceEqual(new[] { "L2" }));
+    Check(KeyboardPrompts.Replace("NO ICONS HERE", false, Key).Text == "NO ICONS HERE");
+    Check(KeyboardPrompts.HasIcons(Token("R1")) && !KeyboardPrompts.HasIcons("PRESS ON"));
+}
+// Help_ListsTheKeyboardPromptsWhenInstalled
+{
+    var on = new ModStatus(1f, false, true, true, true);
+    Check(HelpText.Lines(true, true, true, true, on, keys: true).Any(l => l.Key == "PROMPTS"));
+    Check(!HelpText.Lines(true, true, true, true, on).Any(l => l.Key == "PROMPTS"));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

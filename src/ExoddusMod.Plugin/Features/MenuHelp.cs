@@ -23,8 +23,8 @@ namespace ExoddusMod.Plugin.Features
         private static readonly Vector4 MainMenuRight = new Vector4(0.35f, 0.006f, 0.6f, 0.138f);
         private static readonly Vector4 PauseMenuArea = new Vector4(0.036f, 0.05f, 0.268f, 0.45f);
 
-        // What each panel shows is remembered here. It must never be read back from the panel: the game routes
-        // reading any on-screen text through its translation table, which throws for a text that has no entry.
+        // What each panel shows is remembered here, not read back: the game routes reading an on-screen text through
+        // its translation table, which throws for a new text that has not been given any content yet.
         private sealed class Panel
         {
             public TextMeshProUGUI Text;
