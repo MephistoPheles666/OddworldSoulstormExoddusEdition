@@ -418,5 +418,35 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(Gunner.FacesAlongPath(V(0.9f, 0, -0.42f), V(1, 0.2f, 0)));  // leaning towards the camera, sloping path
 }
 
+// AimTargets_WhateverIsUnderTheCrosshairIsHitAtAnyDepth
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var eye = V(0, 0, 0); var look = V(0, 0, 1);                       // the pointer's ray, going into the screen
+    AimBody Body(float x, float y, float z) => new(V(x, y - 0.5f, z), V(x, y + 0.5f, z), 0.8f);
+    var far = Body(0.2f, 0, 90);                                       // a mine on a platform far behind Abe's
+    var picked = AimTargets.Pick(eye, look, new[] { far }, 0f);
+    Check(picked != null && picked.Value.Index == 0);
+    Check(System.Numerics.Vector3.Distance(picked!.Value.Point, V(0, 0, 90)) < 0.01f);   // that deep, under the crosshair
+    Check(AimTargets.Pick(eye, look, new[] { Body(0, 0, 12) }, 0f)!.Value.Point.Z == 12f); // and one nearer than Abe
+    Check(AimTargets.Pick(eye, look, new[] { Body(3, 0, 40) }, 0f) == null);             // not under the crosshair
+    Check(AimTargets.Pick(eye, look, new[] { Body(0, 0, -10) }, 0f) == null);            // behind the camera
+    Check(AimTargets.Pick(eye, look, new[] { Body(0, 0, 50), Body(0, 0, 20) }, 0f)!.Value.Index == 1);   // the front one
+    // a small far target may be missed by a few pixels: the allowance grows with the distance
+    var near_miss = AimTargets.Pick(eye, look, new[] { Body(1.2f, 0, 90) }, 0.01f);
+    Check(near_miss != null);
+    // and the shot is then bent onto the target, well inside it
+    Check(Math.Abs(near_miss!.Value.Point.X - 1.2f) <= 0.8f * AimTargets.CoreShare + 0.01f);
+    // something really under the crosshair beats a nearer thing that is only close to it
+    Check(AimTargets.Pick(eye, look, new[] { Body(1.2f, 0, 30), Body(0, 0, 60) }, 0.03f)!.Value.Index == 1);
+}
+// Help_F4HidesTheMenuDescriptionsToo
+{
+    var on = new ModStatus(1f, false, true, true, true);
+    Check(HelpText.ShownInMenu(menuRoot: true, on));
+    Check(!HelpText.ShownInMenu(menuRoot: false, on));                 // a submenu is open
+    Check(!HelpText.ShownInMenu(menuRoot: true, on with { Hud = false }));
+    Check(HelpText.Lines(true, true, true, true, on).Any(l => l.Key == "F4" && l.Text == "Show mod info: ON"));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

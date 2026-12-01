@@ -10,7 +10,7 @@ namespace ExoddusMod.Plugin.Features
     /// <summary>
     /// The gunner's aim. The game's own aim mode, trigger and gun are used; the mod decides which way the distant
     /// slig faces and sends each bullet to the spot under the mouse pointer: in the slig's own lane, or with the
-    /// crouch key (S) held, on Abe's platform.
+    /// crouch key (S) held, at whoever or whatever the pointer is on at any depth, else on Abe's platform.
     /// </summary>
     internal static class DistantSligAim
     {
@@ -142,6 +142,13 @@ namespace ExoddusMod.Plugin.Features
             var near = ForegroundAim.Active(true, Input.GetKey(KeyCode.S), true);
             var lanePoint = near ? abe.transform.position : slig.transform.position;
             var ray = camera.ScreenPointToRay(Input.mousePosition);
+
+            // With S, whatever the crosshair is on is the target, however near or far its platform is.
+            if (near)
+            {
+                var target = AimedTargets.Under(camera, ray, slig, out var targetName);
+                if (target != null) return new Aim(target.Value, true, targetName);
+            }
 
             var surface = SurfaceUnderPointer(ray, lanePoint, ToUnity(normal), slig, out var on);
             if (surface != null) return new Aim(surface.Value, near, on);

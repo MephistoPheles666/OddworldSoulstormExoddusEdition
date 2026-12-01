@@ -155,3 +155,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Napló:** a `forward` jelző beállt, de jobb gombbal a slig továbbra is `Aim`↔`Turn` között váltott.
 **Ok (a naplóból és a megrendelő korábbi képéből következtetve):** a mod az oldalt a célpont térbeli x-iránya alapján választotta, a játék a célzást a képernyőn méri. Ferde kamera és mélységkülönbség mellett egy sávban ellentétes oldalt látnak (a képen a zöld/piros határ a függőlegestől jobbra dőlt).
 **Javítás:** az oldalt a képernyő dönti el (`pointerAcross` = egér − slig a képernyőn; 0,8% holtsáv az oldal megtartására). Játékban még nem ellenőrzött. A játék pontos célzási viszonyítási pontja nincs visszafejtve.
+
+## Gunner mód, 4. próba (`session-20261201-164413.log`)
+**Megrendelő:** F-gombok működnek; háttérsligek stabilak (nincs remegés, akadás), oda lőnek, ahová céloz — kivéve Abe platformjánál közelebbi vagy távolabbi mélységben. Kéri: a menüs leírások legyenek állandóak, F4 azokat is kapcsolja.
+**Igazolt (napló):** a lefelé célzás javítása működik. A menüs súgó **soha nem jelent meg**: `FEATURE ERROR MenuHelp: ArgumentNullException ... LanguageManager.GetText ... TMP_Text.get_text` — a játék a feliratok kiolvasását a fordítótáblán vezeti át, a mod pedig a saját panelje szövegét olvasta vissza a beírás előtt. (A korábbi „menüs súgó működik” visszajelzés a visszaolvasás bevezetése előtti változatra vonatkozott.)
+**Javítás:** a mod megjegyzi, mit írt ki, sosem olvassa vissza. F4 a menüs leírást is elrejti (`HelpText.ShownInMenu`). A kijelző fekete körvonala a képeken nem látszott: most 8 eltolt fekete másolat rajzolja.
+**Mélység — ok:** S-sel a mod csak az Abe sávjától legfeljebb 5 egységre eső felületet vette célba, minden mást Abe síkjára vetített. **Javítás:** S-sel előbb a célkereszt alatti szereplő vagy lebegő akna számít, bármilyen mélységben (`AimTargets`, 14 px ráhagyás), utána a régi szabály. S nélkül nincs változás. Játékban még nem ellenőrzött.

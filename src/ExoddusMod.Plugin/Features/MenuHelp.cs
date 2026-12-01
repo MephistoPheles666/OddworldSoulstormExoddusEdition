@@ -23,7 +23,15 @@ namespace ExoddusMod.Plugin.Features
         private static readonly Vector4 MainMenuRight = new Vector4(0.35f, 0.006f, 0.6f, 0.138f);
         private static readonly Vector4 PauseMenuArea = new Vector4(0.036f, 0.05f, 0.268f, 0.45f);
 
-        private static readonly Dictionary<string, TextMeshProUGUI> Panels = new Dictionary<string, TextMeshProUGUI>();
+        // What each panel shows is remembered here. It must never be read back from the panel: the game routes
+        // reading any on-screen text through its translation table, which throws for a text that has no entry.
+        private sealed class Panel
+        {
+            public TextMeshProUGUI Text;
+            public string Content;
+        }
+
+        private static readonly Dictionary<string, Panel> Panels = new Dictionary<string, Panel>();
 
         /// <summary>The list as it is right now; set by the plugin, which knows which features run.</summary>
         public static Func<IReadOnlyList<HelpLine>> Lines;
@@ -45,7 +53,7 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (Lines == null) return;
-                var visible = (int)__instance.mCurrentState == 0;
+                var visible = HelpText.ShownInMenu((int)__instance.mCurrentState == 0, Toggles.Status());
                 var (first, second) = HelpText.Columns(Lines());
                 Show(__instance, "left", MainMenuLeft, HelpText.Render(HelpText.Title, first), visible);
                 Show(__instance, "right", MainMenuRight, HelpText.Render(" ", second), visible);
@@ -58,21 +66,26 @@ namespace ExoddusMod.Plugin.Features
             {
                 if (Lines == null) return;
                 Show(__instance, "pause", PauseMenuArea, HelpText.Render(HelpText.Title, Lines()),
-                    (int)__instance.m_CurrentState == 0);
+                    HelpText.ShownInMenu((int)__instance.m_CurrentState == 0, Toggles.Status()));
             });
         }
 
         private static void Show(Component screen, string which, Vector4 area, string content, bool visible)
         {
             var key = $"{screen.GetInstanceID()}:{which}";
-            if (!Panels.TryGetValue(key, out var text) || text == null)
+            if (!Panels.TryGetValue(key, out var panel) || panel.Text == null)
             {
-                text = Create(screen, area);
+                var text = Create(screen, area);
                 if (text == null) return;   // the menu's texts are not there yet: try again next frame
-                Panels[key] = text;
+                Panels[key] = panel = new Panel { Text = text };
             }
-            if (text.gameObject.activeSelf != visible) text.gameObject.SetActive(visible);
-            if (visible && text.text != content) text.text = content;   // the switches change while the menu is open
+            var item = panel.Text.gameObject;
+            if (item.activeSelf != visible) item.SetActive(visible);
+            if (visible && panel.Content != content)   // the switches change while the menu is open
+            {
+                panel.Text.text = content;
+                panel.Content = content;
+            }
         }
 
         private static TextMeshProUGUI Create(Component screen, Vector4 area)

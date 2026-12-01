@@ -38,7 +38,7 @@ namespace ExoddusMod.Core
             var lines = new List<HelpLine>();
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
             if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
-            lines.Add(new HelpLine("F4", $"Cheat list on screen: {OnOff(status.Hud)}"));
+            lines.Add(new HelpLine("F4", $"Show mod info: {OnOff(status.Hud)}"));
             lines.Add(new HelpLine("F6", "Give all items (x10)"));
             lines.Add(new HelpLine("F7", $"Invincibility: {OnOff(status.Invincible)}"));
             lines.Add(new HelpLine("F8 / F9", "Previous / next checkpoint"));
@@ -53,6 +53,12 @@ namespace ExoddusMod.Core
             }
             return lines;
         }
+
+        /// <summary>
+        /// The menus carry the full list for as long as their own first page is up; F4 hides it together with the
+        /// list at the top of the screen.
+        /// </summary>
+        public static bool ShownInMenu(bool menuRoot, ModStatus status) => menuRoot && status.Hud;
 
         /// <summary>Two columns for the low, wide space on the main menu; the first takes the odd line.</summary>
         public static (IReadOnlyList<HelpLine> First, IReadOnlyList<HelpLine> Second) Columns(IReadOnlyList<HelpLine> lines)
