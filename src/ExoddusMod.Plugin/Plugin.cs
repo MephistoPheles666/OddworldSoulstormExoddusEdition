@@ -74,11 +74,13 @@ namespace ExoddusMod.Plugin
             var orbs = Feature(harmony, "ZapperOrbsDestructible",
                 "Zapper orbs can be destroyed with thrown explosives, other blasts, bullets and the flamethrower.",
                 ZapperOrbs.Install);
+            var items = Feature(harmony, "BigStacksAndKeptItems",
+                "Up to 99 of an item, and Abe keeps what he carries from level to level.", ItemKeeper.Install);
             var keys = Feature(harmony, "KeyboardPrompts", "Tooltips show keyboard keys while you use the keyboard.",
                 KeyboardPromptIcons.Install);
 
             // The help lists only what is really running, with the state the switches are in now.
-            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs);
+            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs, items);
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 

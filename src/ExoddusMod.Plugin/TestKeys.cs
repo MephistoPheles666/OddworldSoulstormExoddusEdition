@@ -7,7 +7,8 @@ namespace ExoddusMod.Plugin
     /// <summary>
     /// Development helpers that call the game's own cheat functions. They change gameplay and the save.
     /// F6: all items. F7: invincibility on/off, zapper orbs included. F8 / F9: previous / next checkpoint. F10: game speed x1/x2/x5/x10.
-    /// F2 / F3 / F4 are the mod's own switches (one-tap actions, skip any cutscene, on-screen cheat list).
+    /// F2 / F3 / F4 / F5 are the mod's own switches (one-tap actions, skip any cutscene, on-screen cheat list,
+    /// 99 per stack with items kept between levels).
     /// </summary>
     public class TestKeys : MonoBehaviour
     {
@@ -26,6 +27,7 @@ namespace ExoddusMod.Plugin
             if (Input.GetKeyDown(KeyCode.F2)) Run("F2 one-tap actions", () => Probe.Note($"SWITCH one-tap actions: {Toggles.FlipOneTap()}"));
             else if (Input.GetKeyDown(KeyCode.F3)) Run("F3 skip any cutscene", () => Probe.Note($"SWITCH skip any cutscene: {Toggles.FlipSkipAny()}"));
             else if (Input.GetKeyDown(KeyCode.F4)) Run("F4 cheat list", () => Probe.Note($"SWITCH cheat list on screen: {Toggles.FlipHud()}"));
+            else if (Input.GetKeyDown(KeyCode.F5)) Run("F5 big stacks, kept items", () => Probe.Note($"SWITCH big stacks and kept items: {Toggles.FlipKeepItems()}"));
             else if (Input.GetKeyDown(KeyCode.F6)) Run("F6 give items", GiveItems);
             else if (Input.GetKeyDown(KeyCode.F7)) Run("F7 invincibility", ToggleGodMode);
             else if (Input.GetKeyDown(KeyCode.F8)) Run("F8 previous checkpoint", () => global::Cheats.PreviousCheckpoint());

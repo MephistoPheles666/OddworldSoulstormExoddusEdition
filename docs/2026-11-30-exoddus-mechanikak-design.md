@@ -147,3 +147,7 @@ Ha egy funkció a leírt módon nem oldható meg, azt a megrendelővel egyeztetn
 
 ## Kiegészítés (2026-12-01): billentyűzetes feliratok
 Ha a játékos billentyűzettel és egérrel játszik, a játék tippjei és gombfeliratai a kontrollerikonok helyett az adott művelethez beállított billentyűt vagy egérgombot mutatják. Kontroller használatakor minden az eredeti.
+
+## Kiegészítés (2026-12-01): tárgyak és tankos Greeter
+- F5-tel kapcsolható: egy tárgyból 99 vihető; a tárgyak szintről szintre megmaradnak (kulcsok és Quarma nem).
+- Greeter: FizzyPow-félék 4, FizzyPop 8, StunMine 6, StunMinePlus 3, lángszóróból egy teljes tank.

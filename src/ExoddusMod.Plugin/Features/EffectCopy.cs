@@ -25,7 +25,8 @@ namespace ExoddusMod.Plugin.Features
             {
                 foreach (var part in copy.GetComponentsInChildren<Component>(true).Reverse())
                 {
-                    if (part == null || IsLooks(part)) continue;
+                    // A burst keeps no lamp: without its script it would not fade but glow on, a red patch in the air.
+                    if (part == null || (IsLooks(part) && (keepGoing || part.TryCast<Light>() == null))) continue;
                     if (pass == 0) removed.Add(part.GetIl2CppType().Name);
                     Object.DestroyImmediate(part);
                 }

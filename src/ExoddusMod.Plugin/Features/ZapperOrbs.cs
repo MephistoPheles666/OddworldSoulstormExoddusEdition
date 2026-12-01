@@ -65,20 +65,20 @@ namespace ExoddusMod.Plugin.Features
 
         private static readonly Dictionary<int, Orb> Orbs = new Dictionary<int, Orb>();
         private static readonly List<Thrown> OnTheirWay = new List<Thrown>();   // struck, not yet gone off
-        private static readonly Dictionary<long, float> Contacts = new Dictionary<long, float>();
+        private static readonly ContactMemory Contacts = new ContactMemory(SameContact);
         private static readonly Dictionary<int, (Vector3 Position, float Time)> Pickups =
             new Dictionary<int, (Vector3, float)>();
         private static readonly Dictionary<int, (Vector3 Position, float Time)> Drops =
             new Dictionary<int, (Vector3, float)>();
         private static readonly CallGate Notes = new CallGate(40, 1.0);
         private static float _nextRefresh;
-        // One bullet counts once for one orb, however many frames it takes to fly through.
-        private static readonly Dictionary<long, float> Bullets = new Dictionary<long, float>();
 
         public static bool Installed { get; private set; }
 
         public static void Install(Harmony harmony)
         {
+            harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "OnEnterPool"),
+                prefix: new HarmonyMethod(typeof(ZapperOrbs), nameof(BeforeObjectIsStored)));
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "OddFixedUpdate"),
                 prefix: new HarmonyMethod(typeof(ZapperOrbs), nameof(BeforeThrownStep)));
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "HandleEnvironmentHitV2"),
@@ -140,7 +140,7 @@ namespace ExoddusMod.Plugin.Features
                     var gone = thrown.Pickup == null || !thrown.Pickup.gameObject.activeInHierarchy;
                     if (!gone && now < thrown.GiveUpAt) continue;
                     OnTheirWay.RemoveAt(i);
-                    if (gone) Harm(thrown.Orb, OrbRules.ShareOf(thrown.Item), thrown.Item);
+                    if (gone) Harm(thrown.Orb, ShareOf(thrown.Orb, thrown.Item), thrown.Item);
                     else Probe.Note($"ORB {Name(thrown.Orb)}: {thrown.Item} never went off, not counted");
                 }
 
@@ -149,7 +149,9 @@ namespace ExoddusMod.Plugin.Features
 
                 foreach (var orb in Orbs.Values.ToList())
                     if (orb.It != null && !orb.Destroyed && orb.Flame.IsBurningAt(now))
-                        Harm(orb, OrbRules.FlameShare(Time.deltaTime), "flames");
+                        Harm(orb, orb.Greeter == null
+                            ? OrbRules.FlameShare(Time.deltaTime)
+                            : OrbRules.GreeterFlameShare(Time.deltaTime, TankSeconds()), "flames");
             });
         }
 
@@ -194,12 +196,21 @@ namespace ExoddusMod.Plugin.Features
         }
 
         private static bool FirstContact(global::ThrowablePickup pickup, Orb orb)
+            => Contacts.First(pickup.GetInstanceID(), orb.It.GetInstanceID(), Time.time);
+
+        // The game puts an object that broke or vanished back into its store and hands the very same object to the
+        // next throw, at once. So its flight is over here: nothing remembered about it may pass to the next one.
+        private static void BeforeObjectIsStored(global::ThrowablePickup __instance)
         {
-            var key = ((long)pickup.GetInstanceID() << 32) ^ (uint)orb.It.GetInstanceID();
-            var now = Time.time;
-            if (Contacts.TryGetValue(key, out var last) && now - last < SameContact) return false;
-            Contacts[key] = now;
-            return true;
+            Guard.Run(Feature, () =>
+            {
+                var id = __instance.GetInstanceID();
+                Contacts.Forget(id);
+                Pickups.Remove(id);
+                foreach (var thrown in OnTheirWay)
+                    if (thrown.Pickup != null && thrown.Pickup.GetInstanceID() == id)
+                        thrown.Pickup = null;     // gone off: counted at the next tick
+            });
         }
 
         private static void Strike(Orb orb, global::ThrowablePickup pickup, Vector3 impact, Vector3 normal,
@@ -268,7 +279,7 @@ namespace ExoddusMod.Plugin.Features
             ShowBreaking(pickup, at);
             pickup.RemoveFromGameWorld();
             if (OrbRules.SetsItOnFire(item)) SetOnFire(orb);
-            if (OrbRules.IsThrownExplosive(item)) Harm(orb, OrbRules.ShareOf(item), item);
+            if (OrbRules.IsThrownExplosive(item)) Harm(orb, ShareOf(orb, item), item);
         }
 
         private static void ShowBreaking(global::ThrowablePickup pickup, Vector3 at)
@@ -328,11 +339,6 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
 
-                var key = ((long)__instance.GetInstanceID() << 32) ^ (uint)orb.It.GetInstanceID();
-                var now = Time.time;
-                var counted = Bullets.TryGetValue(key, out var last) && now - last < SameContact;
-                Bullets[key] = now;
-                if (counted) return;
                 var magazine = MagazineOf(__instance);
                 Impact(__instance, Surface(orb, impact), normal);   // before the harm: destroying hides the orb
                 Harm(orb, OrbRules.ShotShare(magazine), "gunfire");
@@ -406,6 +412,24 @@ namespace ExoddusMod.Plugin.Features
                         Harm(orb, OrbRules.BlastShare, $"the blast of {__instance.gameObject.name}");
                 }
             });
+        }
+
+        private static float ShareOf(Orb orb, string item) => OrbRules.ShareOf(item, orb.Greeter != null);
+
+        private static float _tankSeconds;
+
+        // How long a full flamethrower tank sprays, from the game's own figures.
+        private static float TankSeconds()
+        {
+            if (_tankSeconds > 0f) return _tankSeconds;
+            var manager = global::InventoryManager.Instance;
+            var tank = manager == null ? null : manager.GetBackPackDefinitionByItemID(global::ItemID.FlameThrower);
+            var fuel = tank == null ? 0f : tank.MaxFillAmount;
+            var burnt = tank == null ? 0f : tank.ConsumedFuelPerSecond;
+            _tankSeconds = OrbRules.TankSeconds(fuel, burnt);
+            Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                "ORB flamethrower tank: fuel {0:F0}, burnt per second {1:F1}, lasts {2:F1} s", fuel, burnt, _tankSeconds));
+            return _tankSeconds;
         }
 
         // ---- harm and destruction ----------------------------------------------------------------------------

@@ -52,7 +52,29 @@ namespace ExoddusMod.Core
 
         public static bool IsThrownExplosive(string item) => Needed.ContainsKey(item);
 
-        public static float ShareOf(string item) => Needed.TryGetValue(item, out var count) ? 1f / count : 0f;
+        /// <summary>A Greeter is far tougher: these many of each destroy one.</summary>
+        private static readonly Dictionary<string, int> NeededForGreeter = new Dictionary<string, int>
+        {
+            ["StunMine"] = 6,
+            ["StunMinePlus"] = 3,
+            ["Brewnade"] = 6,
+            ["FizzyPop"] = 8,
+            ["FizzyPow"] = 4,
+            ["StickyFizzyPow"] = 4,
+        };
+
+        public static float ShareOf(string item, bool greeter = false)
+            => (greeter ? NeededForGreeter : Needed).TryGetValue(item, out var count) ? 1f / count : 0f;
+
+        public const float UsualTankSeconds = 12f;     // if the game does not say how long a tank lasts
+        private const float TankMargin = 0.95f;        // the first and the last drops of a tank are partly lost
+
+        /// <summary>How long one full flamethrower tank sprays.</summary>
+        public static float TankSeconds(float fuel, float burntPerSecond)
+            => fuel > 0f && burntPerSecond > 0f ? fuel / burntPerSecond : UsualTankSeconds;
+
+        /// <summary>A Greeter withstands the flames until a whole tank has been emptied onto it.</summary>
+        public static float GreeterFlameShare(float seconds, float tankSeconds) => seconds / (tankSeconds * TankMargin);
 
         public static float FlameShare(float seconds) => seconds / FlameSeconds;
 

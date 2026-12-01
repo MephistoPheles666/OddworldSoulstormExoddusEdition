@@ -25,6 +25,7 @@ namespace ExoddusMod.Plugin
         private void LateUpdate()
         {
             ZapperOrbs.Tick();
+            ItemKeeper.Tick();
             Guard.Run("Gunner", () =>
             {
                 var slig = DistantSlig.Held;

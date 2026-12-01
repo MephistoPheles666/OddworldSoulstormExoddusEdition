@@ -7,7 +7,8 @@ namespace ExoddusMod.Core
     public readonly record struct HelpLine(string Key, string Text);
 
     /// <summary>The state of the mod's switches and cheats right now.</summary>
-    public readonly record struct ModStatus(float Speed, bool Invincible, bool OneTap, bool SkipAny, bool Hud);
+    public readonly record struct ModStatus(float Speed, bool Invincible, bool OneTap, bool SkipAny, bool Hud,
+        bool KeepItems = false);
 
     /// <summary>What is switched on, for the short list at the top of the screen during play.</summary>
     public static class HudText
@@ -20,6 +21,7 @@ namespace ExoddusMod.Core
             if (status.Invincible) active.Add("INVINCIBLE");
             if (status.OneTap) active.Add("ONE-TAP ACTIONS");
             if (status.SkipAny) active.Add("SKIP ANY CUTSCENE");
+            if (status.KeepItems) active.Add("99 STACKS, ITEMS KEPT");
             return active;
         }
     }
@@ -35,12 +37,13 @@ namespace ExoddusMod.Core
         private const string TextColour = "#A8A8A8";
 
         public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status,
-            bool keys = false, bool orbs = false)
+            bool keys = false, bool orbs = false, bool items = false)
         {
             var lines = new List<HelpLine>();
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
             if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
             lines.Add(new HelpLine("F4", $"Show mod info: {OnOff(status.Hud)}"));
+            if (items) lines.Add(new HelpLine("F5", $"99 per stack, keep items: {OnOff(status.KeepItems)}"));
             lines.Add(new HelpLine("F6", "Give all items (x10)"));
             lines.Add(new HelpLine("F7", $"Invincible, zapper-proof: {OnOff(status.Invincible)}"));
             lines.Add(new HelpLine("F8 / F9", "Previous / next checkpoint"));

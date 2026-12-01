@@ -239,3 +239,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Javítás:** ha a térbeli teszt nem talál, a zappert a kamera látóvonala mentén a repülő tárgy mélységébe vetítjük (`SeenOnScreen`, a naplózott számokkal tesztelve); legfeljebb 5 egység mélységkülönbségig. Tárgyra, lövedékre, lángra egyaránt. A ráragadás és a fröccsenés a zapper felületén jelenik meg. Napló: `ORB ... crossed on screen`.
 - **Második hiba:** `blocked by Vision Blocker` — láthatatlan látás-takaró, nem fal (`MineRules.IsNoWall`; a repülő aknákra is hat).
 - **Játékban nem igazolt.**
+
+## 11. próba (`session-20261201-191625.log`)
+**Megrendelő:** a sávon kívüli zapper már eltalálható, a lepattanás jó; de az első találat után a következő dobás átrepül ("sebezhetetlenség", 5x reprodukálva); a robbanás után a vörös fény néhány másodpercig ott marad. Kérés: tankosabb Greeter; 99-es halom és szintek között megmaradó tárgyak, F-gombbal.
+
+- **2. találat, ok:** a naplóban a repülés 4 képkockán át keresztezi a zappert, "struck" nélkül: a mod egy repülés egyszeri számolását a **tárgy-objektumhoz** kötötte (1,5 mp), a játék pedig a széttört/eltűnt objektumot azonnal újra kiadja a következő dobásnak. **Javítás:** `ContactMemory`; a `ThrowablePickup.OnEnterPool` törli az emléket és az utolsó helyet, és lezárja a függő robbanószert. A lövedékekre ugyanez a szűrés törölve (a megállított lövedék amúgy is eltűnik).
+- **Vörös fény:** a robbanás-másolatban megmaradtak a lámpák, de a halványító szkript nélkül; a másolatot 6 mp-ig tartottuk. A nem tartós másolatok most lámpa nélküliek.
+- **Greeter:** FizzyPow/Sticky 4, FizzyPop 8, StunMine 6, super 3, lángszóró egy teljes tank (`BackpackDefinition.MaxFill / ConsumedFuelPerSecond`, 5% ráhagyás). **Nem kapott számot:** brewnade (tervíró döntése: 6), lövés (maradt 2 tár), akna/hordó (maradt 1).
+- **Tárgyak (F5, `ItemKeeper`):** `maxNumberOfPickups` 2..98 → 99 (nem egyedi, nem végtelen; a hátizsák-eszközök a kódban mindig 1). Megtartás: az `Oddworld.Prototyping.InventorySetterTrigger.UpdateInventory` üríti és tölti a hátizsákot; előtte pillanatkép, utána a hiány visszaadása. Szint befejezésekor `carried-items.txt` a mod mappájában (egyszer használt, új játék törli). Kulcsok és Quarma nem utaznak. Kikapcsoláskor az eredeti határ visszaáll.
+- **Játékban semmi sem igazolt**, külön: a szintváltás útja, és hogy a 10-nél több tárgyat tartalmazó mentés mod nélkül betölthető-e.

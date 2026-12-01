@@ -796,5 +796,68 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(System.Numerics.Vector3.Distance(level.Where, V(-3291.1f, 70f, -40f)) < 0.001f && level.Scale == 1f);
 }
 
+// OrbContacts_ARecycledObjectThrownAgainCountsAgain
+{
+    var contacts = new ContactMemory(1.5f);
+    Check(contacts.First(thing: 7, target: 1, now: 10f));
+    Check(!contacts.First(7, 1, 10.05f));          // the same flight, a frame later
+    Check(contacts.First(7, 2, 10.05f));           // another orb is another matter
+    // the owner's case: the rock breaks, the game hands the same object to the next throw at once
+    contacts.Forget(7);
+    Check(contacts.First(7, 1, 10.6f), "the next throw must count, however soon");
+    Check(!contacts.First(7, 1, 10.65f));
+    Check(contacts.First(7, 1, 13f));              // and without that, after the time is up
+}
+// OrbRules_AGreeterTakesMore
+{
+    foreach (var (item, needed) in new[] { ("FizzyPow", 4), ("StickyFizzyPow", 4), ("FizzyPop", 8), ("StunMine", 6),
+                 ("StunMinePlus", 3), ("Brewnade", 6) })
+    {
+        var greeter = new OrbDamage();
+        for (var i = 1; i < needed; i++) Check(!greeter.Add(OrbRules.ShareOf(item, greeter: true)), $"{item} {i}");
+        Check(greeter.Add(OrbRules.ShareOf(item, true)), $"{item} number {needed}");
+    }
+    Check(OrbRules.ShareOf("FizzyPop") == 0.25f && OrbRules.ShareOf("Rock", true) == 0f);   // the zapper is as before
+    // flames: a zapper three seconds, a Greeter a whole tank (here 100 units burnt at 8 a second)
+    var tank = OrbRules.TankSeconds(100f, 8f);
+    Check(Math.Abs(tank - 12.5f) < 0.001f);
+    Check(OrbRules.TankSeconds(0f, 8f) == OrbRules.UsualTankSeconds && OrbRules.TankSeconds(100f, 0f) == OrbRules.UsualTankSeconds);
+    var burning = new OrbDamage();
+    var seconds = 0f;
+    while (!burning.Add(OrbRules.GreeterFlameShare(0.02f, tank)) && seconds < 20f) seconds += 0.02f;
+    // just short of the whole tank, since the first and last drops are partly lost
+    Check(seconds > tank * 0.9f && seconds <= tank, $"greeter burnt {seconds} of {tank}");
+}
+// Items_StacksGoFromTenToNinetyNine
+{
+    Check(ItemRules.StackLimit(10, unique: false, unlimited: false) == 99);
+    Check(ItemRules.StackLimit(5, false, false) == 99);
+    Check(ItemRules.StackLimit(1, false, false) == 1);        // there is only ever one of these
+    Check(ItemRules.StackLimit(10, true, false) == 10);       // unique things stay as they are
+    Check(ItemRules.StackLimit(10, false, true) == 10);
+    Check(ItemRules.StackLimit(500, false, false) == 500);    // already more
+}
+// Items_WhatTheLevelStartTookAwayComesBack_ButNeverMoreThanWasThere
+{
+    var before = new Dictionary<string, int> { ["Rock"] = 40, ["FizzyPop"] = 3, ["KeyA"] = 1, ["Quarma"] = 5, ["Meat"] = 0 };
+    var after = new Dictionary<string, int> { ["Rock"] = 5, ["FizzyPop"] = 10, ["WaterBottle"] = 2 };
+    var back = ItemRules.ToGiveBack(before, name => after.GetValueOrDefault(name));
+    Check(back.Count == 1 && back["Rock"] == 35);             // the level gave more fizzy pops: kept, not added up
+    Check(!ItemRules.Carries("KeyA") && !ItemRules.Carries("KeyI") && !ItemRules.Carries("Quarma"));
+    Check(ItemRules.Carries("Rock") && ItemRules.Carries("FlameThrower"));
+    // kept on disk between a finished level and the next one
+    var read = ItemRules.Parse(ItemRules.Write(before));
+    Check(read.Count == 2 && read["Rock"] == 40 && read["FizzyPop"] == 3);   // only what carries, and is there
+    Check(ItemRules.Parse("rubbish\nRock=x\n=4\nMeat=-1\nTinCan=2").Single().Key == "TinCan");
+}
+// Help_ListsTheItemSwitch
+{
+    var on = new ModStatus(1f, false, true, true, true, true);
+    Check(HelpText.Lines(true, true, true, true, on, items: true).Any(l => l.Key == "F5" && l.Text == "99 per stack, keep items: ON"));
+    Check(!HelpText.Lines(true, true, true, true, on).Any(l => l.Key == "F5"));
+    Check(HudText.Active(on).Contains("99 STACKS, ITEMS KEPT"));
+    Check(!HudText.Active(on with { KeepItems = false }).Contains("99 STACKS, ITEMS KEPT"));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
