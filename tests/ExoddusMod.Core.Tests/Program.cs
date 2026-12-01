@@ -275,11 +275,6 @@ Check(CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames));
 Check(!CameraHold.ShouldHold(false, true, CameraHold.BallGoneAfterFrames + 1));   // the ball died on the way
 Check(!CameraHold.ShouldHold(false, false, 0));                                   // normal play and steered ball
 
-// StrayRule_LeavesTurningAloneAndOnlyCatchesRealWalking
-Check(!StrayRule.ShouldPullBack(strayed: 1.0f, turning: false));    // the turn animation's own shift (seen in play)
-Check(!StrayRule.ShouldPullBack(50f, turning: true));               // never interrupt a turn: it would be undone
-Check(!StrayRule.ShouldPullBack(StrayRule.Limit, false));
-Check(StrayRule.ShouldPullBack(StrayRule.Limit + 0.1f, false));     // walking off its spot
 
 // ForegroundAim_NeedsADistantSligCrouchKeyAndRightButton
 Check(ForegroundAim.Active(distantSlig: true, crouchKey: true, rightButton: true));
@@ -295,11 +290,6 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(ForegroundAim.PickSurface(new[] { Hit(80, -25f) }) == -1);                      // background scenery: use the plane
     Check(ForegroundAim.PickSurface(Array.Empty<AimHit>()) == -1);
 }
-// WalkRule_HoldsADistantSligOnlyWhileItWalks
-Check(WalkRule.IsWalking("Movement"));
-Check(WalkRule.IsWalking("SkidStart") && WalkRule.IsWalking("SkidStop"));
-Check(!WalkRule.IsWalking("SkidTurn") && !WalkRule.IsWalking("Turn"));       // turning stays the game's own
-Check(!WalkRule.IsWalking("Idle") && !WalkRule.IsWalking("Aim") && !WalkRule.IsWalking("Fire"));
 // ForegroundAim_PointsAtTheMouseOnAbesDepth
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);

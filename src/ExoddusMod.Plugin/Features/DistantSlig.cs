@@ -29,10 +29,16 @@ namespace ExoddusMod.Plugin.Features
             // counts too), so the view can only be kept by not letting it update.
             harmony.Patch(AccessTools.Method(typeof(global::Oddworld.OddCineCamera), "OddLateUpdate"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCameraUpdate)));
-            // Where the game carries a character along its platform. Left out only in the walking states, so that
-            // input, turning and aiming stay entirely the game's own.
+            // Pinning the body. The game moves a character in two steps inside DefaultMove: it advances the
+            // character's place on its platform path, then moves the body (walking, turning steps, aiming, gravity).
+            // Both are stopped; everything else in DefaultMove, turning to the path included, stays the game's own.
             harmony.Patch(AccessTools.Method(typeof(global::Character), "DefaultMove"),
-                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCharacterMoves)));
+                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeDefaultMove)),
+                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterDefaultMove)));
+            harmony.Patch(AccessTools.Method(typeof(global::SplineRevival.PathController), "AddDistance"),
+                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforePathAdvance)));
+            harmony.Patch(AccessTools.Method(typeof(global::Character), "Move"),
+                prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeBodyMove)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "EndPossession"),
                 postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterSligReleased)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "OddUpdate"),
@@ -74,14 +80,33 @@ namespace ExoddusMod.Plugin.Features
             return update;
         }
 
-        private static bool BeforeCharacterMoves(global::Character __instance)
+        // True while the game is inside the held slig's own movement update.
+        private static bool _movingHeldSlig;
+
+        // What the game's Move() reports for a body standing on something (CollisionFlags.Below). Its answer feeds
+        // the ground check, so a pinned slig is never found to be in the air.
+        private const int StandingOnGround = 4;
+
+        private static void BeforeDefaultMove(global::Character __instance)
         {
-            var move = true;
-            Guard.Run(Feature, () =>
-            {
-                if (IsHeld(__instance) && WalkRule.IsWalking(__instance.State.ToString())) move = false;
-            });
-            return move;
+            _movingHeldSlig = false;
+            Guard.Run(Feature, () => _movingHeldSlig = IsHeld(__instance));
+        }
+
+        private static void AfterDefaultMove() => _movingHeldSlig = false;
+
+        private static void BeforePathAdvance(ref float distance)
+        {
+            if (_movingHeldSlig) distance = 0f;
+        }
+
+        private static bool BeforeBodyMove(global::Character __instance, ref int __result)
+        {
+            var pinned = false;
+            Guard.Run(Feature, () => pinned = IsHeld(__instance));
+            if (!pinned) return true;
+            __result = StandingOnGround;
+            return false;
         }
 
         private static void BeforeSligUpdate(global::PantsSlig __instance)
@@ -96,16 +121,8 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
                 _unpossessedFrames = 0;
+                // Nothing puts it back any more: the trace shows whether anything still gets past the pin.
                 TraceMovement(__instance);
-
-                // Safety net for any other way of moving (aiming while moving, for one): never let it leave its spot.
-                var strayed = Vector3.Distance(__instance.transform.position, _anchor);
-                if (StrayRule.ShouldPullBack(strayed, __instance.IsTurning))
-                {
-                    Probe.Note(string.Format(CultureInfo.InvariantCulture, "POSSESS pulled back {0} from {1:F1} away (state={2})",
-                        __instance.gameObject.name, strayed, __instance.State));
-                    __instance.Teleport(_anchor, __instance.transform.rotation, true, false, true);
-                }
             });
         }
 
