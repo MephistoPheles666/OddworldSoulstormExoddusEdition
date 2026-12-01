@@ -196,6 +196,16 @@ namespace ExoddusMod.Plugin.Features
                         Harm(orb, OrbRules.BlastShare, "burning for a minute");
                 }
 
+                // Flames from a flamethrower set the orb alight: a Greeter the game's way, a plain one with the same fire.
+                foreach (var orb in Orbs.Values.ToList())
+                {
+                    if (orb.It == null || orb.Destroyed || !orb.Flame.IsBurningAt(now)) continue;
+                    var alight = false;
+                    if (orb.Heat != null) Guard.Run(Feature, () => alight = orb.Heat.IsOnFire);
+                    if (orb.Greeter != null && !alight) Ignite(orb);
+                    else if (orb.Greeter == null && orb.Fire == null) SetOnFire(orb, OrbRules.BurningSeconds);
+                }
+
                 foreach (var orb in Orbs.Values.ToList())
                     if (orb.It != null && !orb.Destroyed && orb.Flame.IsBurningAt(now))
                         Harm(orb, orb.Greeter == null
@@ -691,14 +701,27 @@ namespace ExoddusMod.Plugin.Features
         {
             if (orb.Fire != null) return;
             var grid = Object.FindObjectOfType<global::BrewGrid>();
-            var fire = grid == null ? null : grid.mBreakableFirePrefab;
+            var greeters = GreetersFire();
+            var fire = greeters != null ? greeters : grid == null ? null : grid.mBreakableFirePrefab == null ? null : grid.mBreakableFirePrefab.gameObject;
             if (fire == null)
             {
                 Probe.Note($"ORB {Name(orb)}: no fire to put on it (brew grid {(grid == null ? "not found" : "has none")})");
                 return;
             }
-            orb.Fire = EffectCopy.Make(fire.gameObject, Centre(orb), true, "orb fire", OrbRules.FireSize);
+            orb.Fire = EffectCopy.Make(fire, Centre(orb), true, greeters != null ? "orb fire (a Greeter fire)" : "orb fire", OrbRules.FireSize);
             if (orb.Fire != null) Object.Destroy(orb.Fire, seconds);
+        }
+
+        // The fire a burning Greeter shows, if one is burning or has burnt: the zapper is given the same.
+        private static GameObject GreetersFire()
+        {
+            foreach (var heat in Resources.FindObjectsOfTypeAll<global::HeatSensor>())
+            {
+                GameObject fx = null;
+                Guard.Run(Feature, () => fx = heat.FireFX);
+                if (fx != null && fx.GetComponentInChildren<ParticleSystem>(true) != null) return fx;
+            }
+            return null;
         }
 
         private static void WashOff(Orb orb)

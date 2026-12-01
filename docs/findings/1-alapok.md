@@ -328,3 +328,10 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Ragadós bomba távol tapad:** a tapadási pont a fél sugárra került (20. szakasz), de a bomba így is lejjebb lógott; gyanú: a játék a `StickTo` után leejti/csúsztatja. Most a mod minden képkockán a megütött részhez rögzíti (`Pinned`), napló: `sticky bomb put … from the orb's middle`.
 - **Stun mine az aknán:** a dobott robbanószer az akna érintésekor maga is felrobban (`BreakFromImpact`), nem pattan le. Napló: `set off with the mine it struck`.
 - Játékban nem tesztelt.
+
+## 22. Lángszóró gyújt, a zapper Greeter-tűzzel ég
+
+- A lángszóró lángja eddig csak sebzett. Most a találat meggyújtja az orbot: Greeternél a játék saját módján (`HeatSensor.ForceIgnite`), sima zappernél a mod égő effektjével (`SetOnFire`, `OrbRules.BurningSeconds`).
+- A zapper tüze a Greeterén használt `HeatSensor.FireFX` másolata, ha van ilyen a jelenetben (Greeter már égett); különben a játék törhető-tárgy tüze. A másolat ilyenkor pontból indul, nem a Greeter hálójából (`EffectCopy.FromAPoint`), de a sugár nem állítható (interop). Napló: `EFFECT orb fire (a Greeter fire) copied from ...`.
+- **Korlát:** a Greeter tüze csak akkor másolható, ha a `FireFX` már létezik; ha a pályán még egy Greeter sem égett, a zapper a játék általános tüzét kapja.
+- Játékban nem tesztelt.

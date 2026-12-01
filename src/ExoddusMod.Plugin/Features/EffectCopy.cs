@@ -60,6 +60,7 @@ namespace ExoddusMod.Plugin.Features
             {
                 var main = system.main;
                 if (keepGoing) main.loop = true;
+                if (keepGoing) FromAPoint(system);
                 if (size != 1f) Shrink(system, size);
                 var emission = system.emission;
                 emission.enabled = true;
@@ -69,6 +70,25 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note($"EFFECT {what} copied from {prefab.name}: {systems.Length} particle systems; left out: " +
                        string.Join(", ", removed.Distinct()));
             return copy;
+        }
+
+        // A fire taken from a character emits from that character's mesh, left in the copy: it is made to come from a
+        // small ball around the copy itself instead.
+        private static void FromAPoint(ParticleSystem system)
+        {
+            try
+            {
+                var shape = system.shape;
+                if (shape.shapeType == ParticleSystemShapeType.SkinnedMeshRenderer || shape.shapeType == ParticleSystemShapeType.MeshRenderer
+                    || shape.shapeType == ParticleSystemShapeType.Mesh)
+                {
+                    shape.shapeType = ParticleSystemShapeType.Sphere;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Probe.Note($"EFFECT shape not changed ({e.GetType().Name})");
+            }
         }
 
         // Particles do not shrink with their object unless told to. The game is built without parts of Unity, so if
