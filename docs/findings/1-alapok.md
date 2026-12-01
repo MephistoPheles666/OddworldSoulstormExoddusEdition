@@ -170,3 +170,17 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Nem érinti: a `SwapControls(Image, ...)` képes gombikonokat.
 - Megvalósítás: `KeyboardPrompts` (Core, tesztelve) + `KeyboardPromptIcons` hook; kapcsoló: `[Features] KeyboardPrompts`. A napló `PROMPT binding ...` és `PROMPT no key found ...` sorai mutatják a hozzárendelést. **Játékban még nem ellenőrzött.**
 - Pontosítás a menüs súgó hibájához: a játék `TMP_Text.get_text`-je a még tartalom nélküli (null) új feliratnál dob kivételt.
+
+## 5. próba (`session-20261201-170639.log`) és javítások
+**Megrendelő:** mélységi célzás, menüs leírások, F-gombok működnek. Hibák: kettőből egy háttérslig 90 fokban maga alá célozva akad; a menüikon és a gamespeak kontrollergombot mutat; az irányítás-ábra átkötés után nem frissül. Kérés: valódi billentyűzet-ábra; F7 védjen a zapper orbok ellen (a megszálló gömböt se lőjék); a főmenüs súgó kapjon körvonalat és kicsit vastagabb betűt.
+
+- **Gamespeak:** nem átköthető akció; az `OddInputV2.Abe/Slig.Gamespeak.ResolveKeyboard` beégetett számbillentyűket olvas. Abe: 1 = Hello (nyomva: All o' ya), 2 = Wait (nyomva: Wait all), 3 = követők aggro/passive (a kód mindkettőhöz ugyanazt a gombot kéri). Slig: 1–4. **Játékban nem igazolt.**
+- **Átkötés:** a naplóban a `Chant` F → B megjelent, tehát a kiosztás olvasható; csak a már átírt szöveg nem frissült.
+- **Billentyűzet-ábra:** `KeyboardPicture`/`ControlsDrawing` (Core, tesztelt) + `KeyboardPictures` (Unity). A szavakat a játék ábrájának szövegeiből veszi, a gombokat 0,4 mp-enként a kiosztásból. A kontrollerábrát `CanvasGroup.alpha = 0` rejti. **Játékban nem igazolt (elrendezés sem).**
+- **F7 / zapper:** a `ChantSuppressor` három észlelő kérdése (`Get*InRange`) hamis, a három `DoAlertZap` és a játékosra irányuló `Greeter.ZapCharacter` kimarad, csak F7-tel bekapcsolt sérthetetlenségnél. **Játékban nem igazolt.**
+- **Biztonsági ellenőrzés rése (javítva):** a változóból épített hook-célt (`AccessTools.Method(typeof(X), name)`) a `shared_code.py` csendben átugrotta. Most hibával megáll (teszt: `test_hook_targets.py`). A korábban telepített hookok mind kiírt célúak voltak.
+
+### 90 fokos akadás — elemzés (javítás még nincs, egyeztetés kell)
+- Napló: a `Sniper (3)` jobb gombbal ~7 mp-ig `Turn` ↔ `Aim` között váltott (~0,4 mp-es kör), a mod nézésiránya közben állandó volt.
+- Kód (`PantsSlig.PlayerAimMoveExecute`): a két `InputInOppositeFacingDirection`-ágat a mod már letiltja. Van egy harmadik ág (`0x1810FEE00` → `SetState(0x101D SligBrainlessAimingTurn)`): egy küszöbérték átlépésekor fordul. Következtetés (a lebegőpontos érték jelentése nincs teljesen visszafejtve): a játék saját célzási szöge lépi át a határt 90 fok körül.
+- **Javaslat:** megszállt háttérsligen, célzás közben a mod utasítsa el a `SligBrainlessAimingTurn` / `SligPlayerTurn` állapotváltást (`JAWStateDriven.SetState`, nem osztott kód). Az irányt úgyis a mod adja.
