@@ -20,6 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
+        private const float StickDeeper = 0.1f;          // a sticky bomb sits this far into the surface
         private const float BulletReach = MeshShape.ShotSize - MeshShape.ThrownSize;   // a bullet is smaller than a throw
         private const float SoundLasts = 8f;
         private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it
@@ -62,6 +63,8 @@ namespace ExoddusMod.Plugin.Features
             public GameObject Fire;
             public BrewCoat Brew = new BrewCoat();
             public BrewGoo Goo;
+            public global::HeatSensor Heat;                  // a Greeter's own fire
+            public readonly FireClock Burning = new FireClock();
             public readonly List<Renderer> HiddenModels = new List<Renderer>();
             public readonly List<Collider> HiddenColliders = new List<Collider>();
         }
@@ -164,6 +167,15 @@ namespace ExoddusMod.Plugin.Features
                         Harm(orb, OrbRules.BlastShare, "the burning brew");
 
                 foreach (var orb in Orbs.Values.ToList())
+                {
+                    if (orb.It == null || orb.Destroyed || orb.Heat == null) continue;
+                    var alight = false;
+                    Guard.Run(Feature, () => alight = orb.Heat.IsOnFire);
+                    if (orb.Burning.Add(alight, Time.deltaTime))
+                        Harm(orb, OrbRules.BlastShare, "burning for a minute");
+                }
+
+                foreach (var orb in Orbs.Values.ToList())
                     if (orb.It != null && !orb.Destroyed && orb.Flame.IsBurningAt(now))
                         Harm(orb, orb.Greeter == null
                             ? OrbRules.FlameShare(Time.deltaTime)
@@ -233,7 +245,7 @@ namespace ExoddusMod.Plugin.Features
             var struck = MovingPart(orb);
             if (item == "StickyFizzyPow")
             {
-                pickup.StickTo(struck, Surface(orb, impact));
+                pickup.StickTo(struck, Surface(orb, impact) - normal.normalized * StickDeeper);
                 return;
             }
 
@@ -285,7 +297,7 @@ namespace ExoddusMod.Plugin.Features
             SoundBreaking(pickup, at);
             Brew(orb, item);
             pickup.RemoveFromGameWorld();
-            if (OrbRules.SetsItOnFire(item) && !orb.Brew.Burning) SetOnFire(orb, OrbRules.BurningSeconds);
+            if (OrbRules.SetsItOnFire(item) && !orb.Brew.Burning && !Ignite(orb)) SetOnFire(orb, OrbRules.BurningSeconds);
             if (OrbRules.IsThrownExplosive(item)) Harm(orb, ShareOf(orb, item), item);
         }
 
@@ -301,8 +313,21 @@ namespace ExoddusMod.Plugin.Features
             }
             if (!lit) return;
             Probe.Note($"ORB {Name(orb)}: the brew on it is set alight, it blows up in {OrbRules.BrewBurnSeconds:F0} s");
+            if (Ignite(orb)) return;
             PutOutFire(orb);
             SetOnFire(orb, OrbRules.BrewBurnSeconds + 5f);
+        }
+
+        // A Greeter has a burning of its own, with its own flames: set alight, it burns the way the game has it burn.
+        private static bool Ignite(Orb orb)
+        {
+            if (orb.Heat == null) return false;
+            Guard.Run(Feature, () =>
+            {
+                orb.Heat.ForceIgnite(true);
+                Probe.Note($"ORB {Name(orb)}: set alight the game's way, burning now: {orb.Heat.IsOnFire}");
+            });
+            return true;
         }
 
         // A bottle taken off an orb never breaks the game's way, so its sounds are played for it: the breaking, and
@@ -333,22 +358,53 @@ namespace ExoddusMod.Plugin.Features
             if (splash) Guard.Run(Feature, () => bottle.SetSplashColor(shown, bottle.liquidColor));
         }
 
-        // The game's own collision can reach a brewnade first; then its handling is replaced.
+        // The game's own collision can reach first: a Greeter's body is a tall capsule of its own, wider at its ends than
+        // the shape seen. What that collision would do with the thing is replaced where it matters: bottles and bursts
+        // would spill, bombs would roll off, a flare would not light the brew.
         private static bool BeforeGameBreaks(global::ThrowablePickup __instance, Transform hitTransform)
         {
             var theGames = true;
             Guard.Run(Feature, () =>
             {
-                if (!OrbRules.SwallowedByOrb(__instance.ItemID.ToString())) return;
-                // By where the bottle is, not by what it ran into: colliders grouped with an orb reach far from it.
+                var item = __instance.ItemID.ToString();
+                if (!OrbRules.NeedsTheModsHandling(item)) return;
+
+                // By where the thing is; or, on a Greeter, by what it ran into: the body, not the light.
                 var at = __instance.transform.position;
-                var orb = FindHit(at, at, __instance.transform, AtTheOrb, out _, out _);
-                if (orb == null) return;
+                var orb = FindHit(at, at, __instance.transform, AtTheOrb, out var impact, out var normal);
+                if (orb == null) orb = GreetersBody(hitTransform);
+                if (orb == null || orb.Destroyed) return;
+
+                if (OrbRules.SwallowedByOrb(item))
+                {
+                    theGames = false;
+                    if (FirstContact(__instance, orb)) Swallow(orb, __instance, item, Surface(orb, impact));
+                    return;
+                }
+                if (!FirstContact(__instance, orb)) return;     // already taken care of: the game goes on
                 theGames = false;
-                if (FirstContact(__instance, orb))
-                    Swallow(orb, __instance, __instance.ItemID.ToString(), __instance.transform.position);
+
+                var body = __instance.GetComponent<Rigidbody>();
+                var arriving = body != null ? body.velocity : Vector3.zero;
+                if (orb.StruckAt3D == null) orb.StruckAt3D = at;
+                Probe.Note($"ORB {Name(orb)}: the game's own collision with {item} taken over");
+                Strike(orb, __instance, at, (at - Centre(orb)).normalized, arriving, body);
             });
             return theGames;
+        }
+
+        // Is this the body of a Greeter? Not its light, which is no solid thing.
+        private static Orb GreetersBody(Transform part)
+        {
+            if (part == null) return null;
+            Refresh();
+            foreach (var orb in Orbs.Values)
+            {
+                if (orb.It == null || orb.Greeter == null || orb.Destroyed || !part.IsChildOf(orb.Greeter.transform)) continue;
+                var beam = orb.Greeter.lightBeamTransform;
+                if (beam == null || !part.IsChildOf(beam)) return orb;
+            }
+            return null;
         }
 
         // ---- bullets, flames, other blasts ------------------------------------------------------------------
@@ -490,6 +546,7 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note($"ORB {Name(orb)} destroyed by {by}");
             WashOff(orb);
             if (orb.Greeter != null) Guard.Run(Feature, () => orb.Greeter.StopAudio());
+            if (orb.Heat != null) Guard.Run(Feature, () => orb.Heat.QuenchFire());
             PutOutFire(orb);
             // The game's own blast, as its damage routine would set it off. It does not remove the orb by itself.
             var where = Centre(orb);
@@ -674,6 +731,7 @@ namespace ExoddusMod.Plugin.Features
                 OnTheirWay.RemoveAll(thrown => thrown.Orb == orb);
                 PutOutFire(orb);
                 WashOff(orb);
+                orb.Burning.Reset();
                 if (orb.DestroyedAtCheckpoint) return;
                 if (orb.Destroyed) Probe.Note($"ORB {Name(orb)} is back with the checkpoint");
                 Revive(orb);
@@ -882,6 +940,7 @@ namespace ExoddusMod.Plugin.Features
         private static Orb GreetersOrb(global::ChantSuppressor script, global::Greeter greeter)
         {
             var orb = new Orb { It = script, Greeter = greeter, Whole = greeter.transform };
+            orb.Heat = greeter.GetComponentInChildren<global::HeatSensor>(true);
             var beam = greeter.lightBeamTransform;
             var own = Meshes(script.transform);
             var body = Meshes(greeter.transform)

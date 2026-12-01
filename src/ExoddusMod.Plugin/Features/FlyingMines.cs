@@ -6,7 +6,10 @@ using UnityEngine;
 
 namespace ExoddusMod.Plugin.Features
 {
-    /// <summary>Flying mines go off the moment they are hit. Chain reactions keep the game's own delays.</summary>
+    /// <summary>
+    /// Flying mines go off the moment they are hit, and the mines lying on the ground go off when anything thrown
+    /// strikes them. Chain reactions keep the game's own delays.
+    /// </summary>
     internal static class FlyingMines
     {
         private const string Feature = "MinesExplodeOnAnyHit";
@@ -77,7 +80,7 @@ namespace ExoddusMod.Plugin.Features
                 var length = (to - from).magnitude;
                 if (length < SmallestStep || length > LongestFlightPerFrame) return;
 
-                var mine = MineSensor.FindHit(from, to, __instance.transform, out var impact, out var normal);
+                var mine = MineSensor.FindHit(from, to, __instance.transform, out var impact, out var normal, groundMines: true);
                 if (mine == null || !MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
 
                 var body = __instance.GetComponent<Rigidbody>();
@@ -107,12 +110,13 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (hitTransform == null) return;
-                var mine = hitTransform.GetComponentInParent<global::FlyingMine>();
+                global::Explosive mine = hitTransform.GetComponentInParent<global::FlyingMine>();
+                if (mine == null) mine = hitTransform.GetComponentInParent<global::ProximityMine>();
                 if (mine != null) Detonate(mine, "thrown object");
             });
         }
 
-        internal static void Detonate(global::FlyingMine mine, string cause)
+        internal static void Detonate(global::Explosive mine, string cause)
         {
             if (!MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;
 

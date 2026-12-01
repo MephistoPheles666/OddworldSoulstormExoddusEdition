@@ -931,5 +931,26 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(Math.Abs(shot.Entry.X - -(0.5f + MeshShape.ShotSize)) < 0.001f && MeshShape.ShotSize < MeshShape.ThrownSize);
 }
 
+// Greeter_BurnsForAMinuteFromAnySource_ThenBlowsUp
+{
+    var clock = new FireClock();
+    Check(!clock.Add(burning: false, seconds: 30f));                   // not alight: nothing counts
+    Check(!clock.Add(true, 40f));
+    Check(!clock.Add(false, 100f));                                    // put out for a while
+    Check(!clock.Add(true, 19f));                                      // 59 s in all
+    Check(clock.Add(true, 1.5f));                                      // the minute is full
+    Check(!clock.Add(true, 5f));                                       // and it only blows up once
+    clock.Reset();
+    Check(!clock.Add(true, 59f) && clock.Add(true, 1f));               // a restored checkpoint starts over
+}
+// OrbRules_TheGamesOwnCollisionOnAGreeterIsTakenOverFor
+{
+    foreach (var item in new[] { "StunMine", "StunMinePlus", "Brewnade", "FizzyPop", "FizzyPow", "StickyFizzyPow",
+                 "BrewBottle", "WaterBottle", "Flare" })
+        Check(OrbRules.NeedsTheModsHandling(item), item);
+    foreach (var item in new[] { "Rock", "SmokeScreen", "BouncyBreaker", "JawBreaker" })
+        Check(!OrbRules.NeedsTheModsHandling(item), item);        // the game's own bounce is just right
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

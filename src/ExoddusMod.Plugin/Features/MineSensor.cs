@@ -18,7 +18,8 @@ namespace ExoddusMod.Plugin.Features
 
         private sealed class Target
         {
-            public global::FlyingMine Mine;
+            public global::Explosive Mine;
+            public bool OnTheGround;
             public Renderer[] Models;
             public float Radius;
         }
@@ -29,8 +30,9 @@ namespace ExoddusMod.Plugin.Features
         private static float _nextRefresh;
 
         /// <summary>The mine this stretch of flight hits, or null; also where it first touches it.</summary>
-        public static global::FlyingMine FindHit(Vector3 from, Vector3 to, Transform flyingObject,
-            out Vector3 impact, out Vector3 normal)
+        /// <param name="groundMines">Whether the mines lying on the ground count too (for thrown things, not shots).</param>
+        public static global::Explosive FindHit(Vector3 from, Vector3 to, Transform flyingObject,
+            out Vector3 impact, out Vector3 normal, bool groundMines = false)
         {
             impact = to;
             normal = Vector3.up;
@@ -39,6 +41,7 @@ namespace ExoddusMod.Plugin.Features
             {
                 // Unity's == also catches mines that have been destroyed with their level.
                 if (target.Mine == null || !target.Mine.isActiveAndEnabled) continue;
+                if (target.OnTheGround && !groundMines) continue;
                 if (!TryCentre(target, out var centre)) continue;
 
                 var reached = Sweep.Reaches(ToNumerics(from), ToNumerics(to), ToNumerics(centre), target.Radius,
@@ -83,6 +86,7 @@ namespace ExoddusMod.Plugin.Features
                 if (flyingObject != null && collider.transform.IsChildOf(flyingObject)) continue;
                 if (collider.GetComponentInParent<global::Character>() != null) continue;
                 if (collider.GetComponentInParent<global::FlyingMine>() != null) continue;
+                if (collider.GetComponentInParent<global::ProximityMine>() != null) continue;
                 if (collider.GetComponentInParent<global::ChantSuppressor>() != null) continue;
                 if (collider.GetComponentInParent<global::MovementDetector>() != null) continue;
                 var name = collider.gameObject.name;
@@ -98,7 +102,10 @@ namespace ExoddusMod.Plugin.Features
             _nextRefresh = Time.realtimeSinceStartup + RefreshSeconds;
 
             Targets.Clear();
-            foreach (var mine in Object.FindObjectsOfType<global::FlyingMine>())
+            var mines = new List<(global::Explosive Mine, bool OnTheGround)>();
+            foreach (var mine in Object.FindObjectsOfType<global::FlyingMine>()) mines.Add((mine, false));
+            foreach (var mine in Object.FindObjectsOfType<global::ProximityMine>()) mines.Add((mine, true));
+            foreach (var (mine, onTheGround) in mines)
             {
                 var models = new List<Renderer>();
                 foreach (var renderer in mine.GetComponentsInChildren<Renderer>())
@@ -108,7 +115,7 @@ namespace ExoddusMod.Plugin.Features
                         models.Add(renderer);
                 }
 
-                var target = new Target { Mine = mine, Models = models.ToArray() };
+                var target = new Target { Mine = mine, OnTheGround = onTheGround, Models = models.ToArray() };
                 var modelRadius = 0f;
                 if (TryBounds(target.Models, out var bounds))
                 {

@@ -39,6 +39,12 @@ namespace ExoddusMod.Core
             return largest > 0.05f && middle <= 2.2f && thinnest >= 0.15f * largest;
         }
 
+        /// <summary>
+        /// Items whose striking an orb or a Greeter must be handled by the mod even when the game's own collision got
+        /// there first: they explode, spill, coat or light. The rest bounce, as the game has them bounce.
+        /// </summary>
+        public static bool NeedsTheModsHandling(string item) => IsThrownExplosive(item) || SwallowedByOrb(item) || item == "Flare";
+
         public static bool PopsOnContact(string item) => item == "StunMine" || item == "StunMinePlus";
 
         public const int MagazinesOfGunfire = 2;     // it is made of steel
@@ -122,6 +128,32 @@ namespace ExoddusMod.Core
         }
 
         public bool BlowsUp(float now) => _litAt != null && now - _litAt.Value >= OrbRules.BrewBurnSeconds;
+    }
+
+    /// <summary>
+    /// How long a Greeter has burned, from whatever set it alight. A minute of it, not necessarily in one go,
+    /// blows it up.
+    /// </summary>
+    public sealed class FireClock
+    {
+        private float _burnt;
+        private bool _done;
+
+        /// <returns>True the one time the minute is full.</returns>
+        public bool Add(bool burning, float seconds)
+        {
+            if (!burning || _done) return false;
+            _burnt += seconds;
+            if (_burnt < OrbRules.BrewBurnSeconds) return false;
+            _done = true;
+            return true;
+        }
+
+        public void Reset()
+        {
+            _burnt = 0f;
+            _done = false;
+        }
     }
 
     /// <summary>The harm one orb has taken so far.</summary>

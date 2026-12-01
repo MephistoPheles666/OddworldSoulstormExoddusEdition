@@ -272,3 +272,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Közelebbi kontakt:** a dobott tárgy mérete 0,15 -> 0,06; a lövedéké 0,02. A zapperek is mesh-enkénti formát kapnak (a szkenner hálói és a fénylapok nélkül); a közepük és méretük az összes szilárd darabból. Napló: `ORB ... pieces`.
 - **F7, a játék kódjából:** a zapper `DoAlertZap` villámot, kamerarázást és villanást a sebzés kézbesítésétől függetlenül csinál; a sebzés a `Messenger.HandleMessage`-en, illetve a `ProximitySuppressor.OddUpdate`/`Greeter.ZapCharacter` útján az `Abe.ReceiveDamage`-en és a `PossessionJumpingBall.ReceiveDamage`-en át jut el. Az orbok többé nem vakok: amíg a zapper saját kódja fut, ezek a hívások elutasítva (csak a játékos saját F7-nél). A hátralökés (`m_PushbackSpeed`) megmarad. **Megszállt slig sokkolása nincs külön kezelve.**
 - **Játékban nem igazolt.**
+
+## 15. próba (`session-20261201-203139.log`)
+**Megrendelő:** a palackok és kövek jó helyen törnek/pattannak a Greeteren; a stun mine lepattan róla és leesik, nem robban; a Greeternek van égés-animációja (ezt használjuk brew+flare után), és bármilyen lángtól 1 perc után robbanjon; brew bottle-ből 2 Greeterből csak az egyik kapott bevonatot; a zapperen a sticky bomba még kissé messze; a földön lévő sima aknák robbanjanak bármilyen kontakt tárgytól; F7 jó.
+- **Stun mine, ok (napló):** csak `game HandleEnvir StunMine vs NPC_Greeter (2)` ismétlődik, "struck" nincs: a tárgy a Greeter saját, 3 m magas kapszulájával ütközött, a mod formája a kapszula végein szűkebb. **Javítás:** a játék saját ütközése a Greeter testén (nem a fénysugarán) a robbanószerekre, üvegekre, brewnade-re és flare-re átvéve (`OrbRules.NeedsTheModsHandling`); a többi tárgy a játék saját pattanását kapja.
+- **Második Greeter, ok (következtetés ugyanabból):** az üveg a játék módján törött el rajta, így a mod bevonata nem futott. Ugyanezen javítás kezeli.
+- **Égés:** a Greeternek `HeatSensor`-a van (`ForceIgnite`, `IsOnFire`, saját láng). Brew+flare és brewnade után a játék módján gyújtjuk; ha a Greeter **bármi miatt** ég (a `HeatSensor` szerint), a mod égésideje halmozódik, 60 mp után pusztul (`FireClock`). A zapperek maradnak a saját tűzmásolatnál. Megsemmisüléskor a Greeter tüze kialszik.
+- **Sticky:** 0,1-gyel a felületbe ülteti a bombát.
+- **Földi aknák:** a `ProximityMine` a dobott tárgyaktól robban (a lövésektől nem, a megrendelő szavai szerint csak tárgyaktól).
+- **Játékban nem igazolt.**
