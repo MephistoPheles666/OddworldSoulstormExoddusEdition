@@ -8,6 +8,19 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
+        public const float FlameReach = 2.2f;      // flames this near a mine set it off
+
+        public static bool FlamesReach(float distance) => distance <= FlameReach;
+
+        /// <summary>Is this the name of a flame (not of the mod's own copies, nor of putting one out)?</summary>
+        public static bool IsFlameName(string name)
+        {
+            var low = name.ToLowerInvariant();
+            if (low.Contains("exoddusmod") || low.Contains("extinguish") || low.Contains("foam") || low.Contains("firefly"))
+                return false;
+            return low.Contains("fire") || low.Contains("flame");
+        }
+
         public const float OffTheFloor = 0.1f;     // the game's fire grid knows spots on the surface, not under it
 
         /// <summary>Where to ask the game's fire grid: on the floor under the mine, and a step around it.</summary>

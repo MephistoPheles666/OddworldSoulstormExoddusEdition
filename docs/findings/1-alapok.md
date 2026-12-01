@@ -310,3 +310,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Füst-bomba aknán:** a napló szerint a robbanás ~7 egységgel odébb repítette a visszatartott bombát, és a füst (`FX_SmokeScreenKnockout` Explosion) ott jelent meg: ez volt a "második robbanás". Javítás: a `SmokeKeeper` megjegyzi a találat helyét, és a füstöt oda engedi ki.
 - **Tűz az akna alatt:** a napló egyszer sem mutatott "fire on the ground" detonációt. Most a padlót sugárral megkeressük, és 9 pontot kérdezünk a rácstól (`MineRules.FireSpots`, 0,1 egységgel a felszín fölött). Diagnosztika: `MINE ...: fire grid knows N of 9 spots` – ha N=0, a talajon nincs rácscsempe, és másik jelzés kell (pl. égő blob/tűz-prefab közelsége).
 - **Nem tesztelt a játékban** (telepítve, a tesztet a tulajdonos végzi).
+
+## 20. Játékteszt: füst késése, Greeter-bevonat, ragadós bomba, villanás, tűz
+
+- **Füst késése:** a bomba a robbanás után 1,5 s-ig várt, ezért tűnt késve a füst és az üvegtörés hangja. `BlastWindow.Seconds` 1,5 → 0,5.
+- **Tűz az akna alatt (3. kör):** a napló `fire grid knows 0 of 9 spots` – a tűzrácsnak azon a talajon nincs csempéje, a rács használhatatlan itt. Új jelzés (`FlyingMines.FlamesNear`): égő/láng-típusú `BaseBlob` az akna 2,2 egységén belül, vagy lejátszó, tűz/láng nevű részecskerendszer (`MineRules.IsFlameName`); a naplóba kerül: `MINE ...: flame effect <név> <táv> away`. Ha ez sem hat, a napló mutatja a valódi tűz-objektum nevét.
+- **Greeter nem lett zöld:** a Greeter "darabjai" csak a gömb és a fénylap; a test (`geo_Greeter`) külön modell. Most az egész test kapja a bevonatot (a fénynyaláb nem).
+- **Ragadós bomba távol tapad:** a találati alak nagyobb a látható gömbnél; most a sugár felénél tapad (`StickDepth`).
+- **Fehér szűrő a stun mine pukkanásán:** a villanás/ragyogás/képernyő nevű részecskéket kihagyja a másolat, a részecskeméret felső korlátja 0,25 (nem tölthet ki képernyőt). A részecskerendszerek nevei naplózva.
+- Játékban nem tesztelt.

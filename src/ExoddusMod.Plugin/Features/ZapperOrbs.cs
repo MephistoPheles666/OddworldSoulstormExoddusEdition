@@ -20,7 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
-        private const float StickDeeper = 0.25f;         // a sticky bomb sits this far into the surface
+        private const float StickDepth = 0.5f;           // a sticky bomb sits at half the orb's radius         // a sticky bomb sits this far into the surface
         private const float BulletReach = MeshShape.ShotSize - MeshShape.ThrownSize;   // a bullet is smaller than a throw
         private const float SoundLasts = 8f;
         private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it
@@ -245,7 +245,7 @@ namespace ExoddusMod.Plugin.Features
             var struck = MovingPart(orb);
             if (item == "StickyFizzyPow")
             {
-                pickup.StickTo(struck, Surface(orb, impact) - normal.normalized * StickDeeper);
+                pickup.StickTo(struck, StickingPlace(orb, impact));
                 return;
             }
 
@@ -309,13 +309,26 @@ namespace ExoddusMod.Plugin.Features
             if (!wasCoated && orb.Brew.Coated)
             {
                 Probe.Note($"ORB {Name(orb)} is coated in brew");
-                Guard.Run(Feature, () => orb.Goo = BrewGoo.Put(orb.Whole, orb.Parts.SelectMany(part => part.Models)));
+                Guard.Run(Feature, () => orb.Goo = BrewGoo.Put(orb.Whole, ModelsToCoat(orb)));
             }
             if (!lit) return;
             Probe.Note($"ORB {Name(orb)}: the brew on it is set alight, it blows up in {OrbRules.BrewBurnSeconds:F0} s");
             if (Ignite(orb)) return;
             PutOutFire(orb);
             SetOnFire(orb, OrbRules.BrewBurnSeconds + 5f);
+        }
+
+        // A plain orb is coated on its own pieces. A Greeter is coated all over its body: its pieces here are only
+        // the orb and the light, the body is a model of its own. The light sheet stays as it is.
+        private static IEnumerable<Renderer> ModelsToCoat(Orb orb)
+        {
+            var own = orb.Parts.SelectMany(part => part.Models).ToList();
+            if (orb.Greeter == null) return own;
+            var beam = orb.Greeter.lightBeamTransform;
+            var body = orb.Whole.GetComponentsInChildren<Renderer>()
+                .Where(r => r.TryCast<MeshRenderer>() != null || r.TryCast<SkinnedMeshRenderer>() != null)
+                .Where(r => beam == null || !r.transform.IsChildOf(beam));
+            return own.Concat(body).Distinct().ToList();
         }
 
         // A Greeter has a burning of its own, with its own flames: set alight, it burns the way the game has it burn.
@@ -461,6 +474,15 @@ namespace ExoddusMod.Plugin.Features
             var way = from - centre;
             var visible = Mathf.Max(0.2f, orb.Radius - MineRules.ObjectMargin);
             return way.sqrMagnitude < 0.0001f ? centre : centre + way.normalized * visible;
+        }
+
+        // A sticky bomb clings on the orb itself, not out at the edge of the larger shape that is hit.
+        private static Vector3 StickingPlace(Orb orb, Vector3 from)
+        {
+            var centre = Centre(orb);
+            var way = from - centre;
+            if (way.sqrMagnitude < 0.0001f) return centre;
+            return centre + way.normalized * Mathf.Max(0.05f, (orb.Radius - MineRules.ObjectMargin) * StickDepth);
         }
 
         // The magazine of the gun the bullet came from, if a slig fired it.

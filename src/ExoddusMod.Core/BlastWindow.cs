@@ -10,7 +10,7 @@ namespace ExoddusMod.Core
     public sealed class BlastWindow
     {
         public const float Reach = 8f;
-        public const float Seconds = 1.5f;
+        public const float Seconds = 0.5f;
         private readonly List<(Vector3 At, float Until)> _blasts = new List<(Vector3, float)>();
 
         public void Record(Vector3 at, float now)

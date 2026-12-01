@@ -7,6 +7,13 @@ namespace ExoddusMod.Core
     /// </summary>
     public static class EffectParts
     {
+        /// <summary>Flash, glow and flare sheets: on a copied burst they stay as a white film over the picture.</summary>
+        public static bool IsFlash(string name)
+        {
+            var low = name.ToLowerInvariant();
+            return low.Contains("flash") || low.Contains("glow") || low.Contains("flare") || low.Contains("screen");
+        }
+
         /// <param name="lasting">A fire or a coat that stays on, as opposed to a short burst.</param>
         public static bool Keep(string type, bool lasting)
             => type == "Transform" || type == "ParticleSystem" || type == "ParticleSystemRenderer"

@@ -181,12 +181,36 @@ namespace ExoddusMod.Plugin.Features
             {
                 foreach (var (mine, centre) in MineSensor.GroundMines().ToList())
                 {
-                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(mine, centre), !mine.IsEnabled)) continue;
+                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(mine, centre) || FlamesNear(mine, centre), !mine.IsEnabled)) continue;
                     Detonate(mine, "fire on the ground");
                 }
             });
         }
 
+        // Flames the grid does not know: burning blobs, and particle effects of fire (by name) near the mine.
+        private static bool FlamesNear(global::Explosive mine, Vector3 centre)
+        {
+            foreach (var blob in Object.FindObjectsOfType<global::BaseBlob>())
+            {
+                var type = blob.mType;
+                var burning = blob.mIsOnFire || type == global::BaseBlob.BlobType.Fire
+                              || type == global::BaseBlob.BlobType.AbeFlameThrower;
+                if (burning && MineRules.FlamesReach((blob.transform.position - centre).magnitude)) return true;
+            }
+            foreach (var system in Object.FindObjectsOfType<ParticleSystem>())
+            {
+                var name = system.gameObject.name;
+                if (!system.isPlaying || !MineRules.IsFlameName(name)) continue;
+                if (system.transform.IsChildOf(mine.transform)) continue;
+                var distance = (system.transform.position - centre).magnitude;
+                if (distance <= 6f && Notes.ShouldLog("flame:" + name, Time.realtimeSinceStartup, out _))
+                    Probe.Note($"MINE {mine.gameObject.name}: flame effect {name} {distance:F1} away");
+                if (MineRules.FlamesReach(distance)) return true;
+            }
+            return false;
+        }
+
+        private static readonly CallGate Notes = new CallGate(40, 1.0);
         private static readonly HashSet<int> GridReported = new HashSet<int>();
 
         // On the floor under the mine and a step around it, where flames on the ground would be.

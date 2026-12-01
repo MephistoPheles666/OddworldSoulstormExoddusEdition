@@ -41,7 +41,21 @@ namespace ExoddusMod.Plugin.Features
             copy.transform.localScale *= size;
             foreach (var light in copy.GetComponentsInChildren<Light>(true)) light.range *= size;
 
+            if (!keepGoing)
+                foreach (var system in copy.GetComponentsInChildren<ParticleSystem>(true))
+                    if (EffectParts.IsFlash(system.gameObject.name))
+                    {
+                        removed.Add("flash:" + system.gameObject.name);
+                        Object.DestroyImmediate(system.gameObject);
+                    }
             var systems = copy.GetComponentsInChildren<ParticleSystem>(true);
+            Probe.Note($"EFFECT {what} particle systems: " + string.Join(", ", systems.Select(s => s.gameObject.name)));
+            if (!keepGoing)
+                foreach (var system in systems)
+                {
+                    var look = system.GetComponent<ParticleSystemRenderer>();
+                    if (look != null) look.maxParticleSize = 0.25f;      // no sheet may fill the screen
+                }
             foreach (var system in systems)
             {
                 var main = system.main;

@@ -998,12 +998,12 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!blasts.Active(V(0, 0, 0), 5f));                           // no blast yet
     blasts.Record(V(0, 0, 0), now: 10f);
     Check(blasts.Active(V(3, 0, 0), 10.1f));
-    Check(blasts.Active(V(0, 0, BlastWindow.Reach - 0.1f), 11.4f));
+    Check(blasts.Active(V(0, 0, BlastWindow.Reach - 0.1f), 10.4f));
     Check(!blasts.Active(V(BlastWindow.Reach + 0.5f, 0, 0), 10.5f)); // out of reach
     Check(!blasts.Active(V(3, 0, 0), 10f + BlastWindow.Seconds + 0.05f));   // over
     blasts.Record(V(50, 0, 0), 20f);
     Check(blasts.Active(V(50, 1, 0), 20.5f) && !blasts.Active(V(3, 0, 0), 20.5f));
-    Check(BlastWindow.Seconds >= 1f && BlastWindow.Seconds <= 2f);
+    Check(BlastWindow.Seconds >= 0.3f && BlastWindow.Seconds <= 0.8f);   // the smoke must not seem late
 }
 // Mines_OpenFireOnTheGroundSetsThemOff
 {
@@ -1022,6 +1022,19 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(spots.All(spot => Math.Abs(spot.X - floor.X) <= 1.9f && Math.Abs(spot.Z - floor.Z) <= 1.9f));
     Check(spots.Any(spot => spot.X > floor.X + 0.5f) && spots.Any(spot => spot.X < floor.X - 0.5f)
           && spots.Any(spot => spot.Z > floor.Z + 0.5f) && spots.Any(spot => spot.Z < floor.Z - 0.5f));   // both lanes
+}
+
+// Mines_FlamesAreRecognisedByName
+{
+    Check(MineRules.IsFlameName("FX_Fire_Floor(Clone)") && MineRules.IsFlameName("Flame_Wave") && MineRules.IsFlameName("BurnableFire"));
+    Check(!MineRules.IsFlameName("FX_Explosion_IED(Clone)") && !MineRules.IsFlameName("Foam") && !MineRules.IsFlameName("Firefly"));
+    Check(!MineRules.IsFlameName("ExoddusMod orb fire") && !MineRules.IsFlameName("Extinguisher_Fire_Out"));
+    Check(MineRules.FlamesReach(1.5f) && !MineRules.FlamesReach(MineRules.FlameReach + 0.5f));
+}
+// Effects_FlashPartsAreLeftOutOfBursts
+{
+    Check(EffectParts.IsFlash("FX_Flash_Bright") && EffectParts.IsFlash("screen_glow") && EffectParts.IsFlash("LensFlare"));
+    Check(!EffectParts.IsFlash("Sparks") && !EffectParts.IsFlash("Smoke_Puff"));
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
