@@ -742,5 +742,24 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!OrbRules.IsPartOfOrb(away: 5f, halfSize: 0.3f));        // a lamp across the room
 }
 
+// OrbRules_OnlyThePossessedSligsGunHarmsAnOrb
+{
+    Check(OrbRules.GunfireHarms(firedBySlig: true, thatSligIsPossessed: true));
+    Check(!OrbRules.GunfireHarms(true, false));     // a slig of its own mind, shooting at Abe
+    Check(!OrbRules.GunfireHarms(false, false));    // any other gun
+}
+// OrbRules_WhatBreaksOnAnOrbLeavesNothingToFallBelow_AndStunMinesPopOnIt
+{
+    foreach (var item in new[] { "BrewBottle", "WaterBottle", "Brewnade" })
+        Check(OrbRules.SwallowedByOrb(item), item);           // the game's own breaking would spill onto the floor
+    foreach (var item in new[] { "Rock", "StunMine", "StunMinePlus", "FizzyPop", "FizzyPow", "StickyFizzyPow" })
+        Check(!OrbRules.SwallowedByOrb(item), item);
+    Check(OrbRules.PopsOnContact("StunMine") && OrbRules.PopsOnContact("StunMinePlus"));
+    Check(!OrbRules.PopsOnContact("Rock") && !OrbRules.PopsOnContact("Brewnade"));
+    // the fire is much smaller than the one it is a copy of, and the pop on the surface is tiny
+    Check(OrbRules.FireSize > 0.2f && OrbRules.FireSize <= 0.4f);
+    Check(OrbRules.PopSize > 0.1f && OrbRules.PopSize <= 0.35f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

@@ -28,6 +28,8 @@ namespace ExoddusMod.Plugin.Features
             {
                 if (target == null || !target.gameObject.activeInHierarchy) continue;
                 if (target.transform.IsChildOf(shooter.transform)) continue;
+                var greeter = target.TryCast<global::Greeter>();
+                if (greeter != null && ZapperOrbs.IsGone(greeter)) continue;
                 bodies.Add(BodyOf(target));
                 names.Add(target.gameObject.name);
             }

@@ -13,6 +13,18 @@ namespace ExoddusMod.Core
         public const float FlameSeconds = 3f;        // of flamethrower, all together
         public const float BurningSeconds = 120f;    // how long it stays alight after a brewnade
 
+        public const float FireSize = 0.35f;         // of the game fire that is copied onto a burning orb
+        public const float PopSize = 0.3f;           // of an explosion, for a stun mine popping on the surface
+
+        /// <summary>Only the gun of a slig the player has possessed harms an orb.</summary>
+        public static bool GunfireHarms(bool firedBySlig, bool thatSligIsPossessed)
+            => firedBySlig && thatSligIsPossessed;
+
+        /// <summary>What the game's own breaking would spill onto the floor below: on an orb it just vanishes.</summary>
+        public static bool SwallowedByOrb(string item) => item == "BrewBottle" || item == "WaterBottle" || item == "Brewnade";
+
+        public static bool PopsOnContact(string item) => item == "StunMine" || item == "StunMinePlus";
+
         public const int MagazinesOfGunfire = 2;     // it is made of steel
         public const int UsualMagazine = 30;         // for a gun that does not say how much it holds
 

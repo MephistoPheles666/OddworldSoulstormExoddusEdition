@@ -10,14 +10,16 @@ namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
     /// Zapper orbs can be destroyed: by thrown explosives (each kind a number of times), by any other explosion, by
-    /// two magazines of gunfire, and by three seconds of flamethrower. Other thrown things bounce off or break on them. The game can
-    /// blow an orb up but never notices it being hit, so the mod does the noticing. A Greeter's own field is left
-    /// alone.
+    /// two magazines from a possessed slig's gun, and by three seconds of flamethrower. Other thrown things bounce off or break on them. The game can
+    /// blow an orb up but never notices it being hit, so the mod does the noticing. This includes the orbs the
+    /// Greeters carry.
     /// </summary>
     internal static class ZapperOrbs
     {
         private const string Feature = "ZapperOrbsDestructible";
         private const float LongestFlightPerFrame = 30f;
+        private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
+        private const float PopLasts = 3f;
         private const float SmallestStep = 0.02f;
         private const float ForgetAfterSeconds = 0.5f;   // a longer gap: the pooled object has been reused
         private const float SameContact = 1.5f;          // one throw counts once
@@ -38,8 +40,11 @@ namespace ExoddusMod.Plugin.Features
             public Transform Whole;     // everything that belongs to this orb: the script can sit on a part of it
             public readonly List<GameObject> SwitchedOff = new List<GameObject>();     // its scanners
             public readonly List<Light> HiddenLights = new List<Light>();
-            public Renderer[] Models;
-            public float Radius;
+            // The places that can be hit, each with its own size: the orb, and for a Greeter's also its body.
+            public readonly List<(Renderer[] Models, float Radius)> Parts = new List<(Renderer[], float)>();
+            public Renderer[] Models => Parts[0].Models;
+            public float Radius => Parts[0].Radius;
+            public global::Greeter Greeter;     // set if the orb is a Greeter's: then the whole Greeter goes
             public OrbDamage Damage = new OrbDamage();
             public readonly FlameClock Flame = new FlameClock();
             public bool Destroyed;
@@ -69,7 +74,6 @@ namespace ExoddusMod.Plugin.Features
         private static float _nextRefresh;
         // One bullet counts once for one orb, however many frames it takes to fly through.
         private static readonly Dictionary<long, float> Bullets = new Dictionary<long, float>();
-        private static readonly HashSet<int> LeftAlone = new HashSet<int>();
 
         public static bool Installed { get; private set; }
 
@@ -101,6 +105,11 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::Chantelle), "DoAlertZap"), prefix: harmless);
             harmony.Patch(AccessTools.Method(typeof(global::ProximitySuppressor), "DoAlertZap"), prefix: harmless);
 
+            // A Greeter's orb also hurts and warns from its own frame update, so a destroyed one gets none.
+            harmony.Patch(AccessTools.Method(typeof(global::ProximitySuppressor), "OddUpdate"), prefix: harmless);
+            harmony.Patch(AccessTools.Method(typeof(global::Greeter), "ZapCharacter"),
+                prefix: new HarmonyMethod(typeof(ZapperOrbs), nameof(DestroyedGreeterZapsNobody)));
+
             // Checkpoints: what was destroyed after the last one comes back with it.
             var saved = new HarmonyMethod(typeof(ZapperOrbs), nameof(AtCheckpoint));
             // (Not OnBeforeSave: Chantelle's is an empty body shared with thousands of other methods.)
@@ -111,6 +120,10 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::ChantSuppressor), "RestoreState"), postfix: restored);
             harmony.Patch(AccessTools.Method(typeof(global::Chantelle), "RestoreState"), postfix: restored);
             harmony.Patch(AccessTools.Method(typeof(global::ProximitySuppressor), "RestoreState"), postfix: restored);
+            harmony.Patch(AccessTools.Method(typeof(global::Greeter), "StoreState"),
+                postfix: new HarmonyMethod(typeof(ZapperOrbs), nameof(AtGreeterCheckpoint)));
+            harmony.Patch(AccessTools.Method(typeof(global::Greeter), "RestoreState"),
+                postfix: new HarmonyMethod(typeof(ZapperOrbs), nameof(AfterGreeterRestore)));
             Installed = true;
         }
 
@@ -195,7 +208,7 @@ namespace ExoddusMod.Plugin.Features
             var item = pickup.ItemID.ToString();
             pickup.transform.position = impact;
             Pickups[pickup.GetInstanceID()] = (impact, Time.time);
-            if (OrbRules.SetsItOnFire(item))
+            if (OrbRules.SwallowedByOrb(item))
             {
                 Swallow(orb, pickup, item, impact);
                 return;
@@ -229,6 +242,12 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} struck by {1} (harm so far {2:F2})",
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
+            if (OrbRules.PopsOnContact(item))
+            {
+                var pop = EffectCopy.Make(MineBurst(orb), Surface(orb, pickup.transform.position), false,
+                    "stun mine pop", OrbRules.PopSize);
+                if (pop != null) Object.Destroy(pop, PopLasts);
+            }
             if (!OrbRules.IsThrownExplosive(item)) return;
             OnTheirWay.Add(new Thrown
             {
@@ -239,18 +258,29 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
-        // A brewnade that broke on the orb the game's way would spill burning brew onto whoever is below. So on an
-        // orb it is taken out of the world instead: its burst is shown, the orb catches fire, and nothing falls.
+        // A bottle that broke on the orb the game's way would spill onto the floor below, brew and fire included.
+        // So on an orb it is taken out of the world instead: its splash or burst is shown and nothing falls.
         private static void Swallow(Orb orb, global::ThrowablePickup pickup, string item, Vector3 at)
         {
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} struck by {1} (harm so far {2:F2})",
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
-            var burst = EffectCopy.Make(pickup.spawnPrefabOnBreak, at, false, "brewnade burst");
-            if (burst != null) Object.Destroy(burst, BlastLasts);
+            ShowBreaking(pickup, at);
             pickup.RemoveFromGameWorld();
-            SetOnFire(orb);
-            Harm(orb, OrbRules.ShareOf(item), item);
+            if (OrbRules.SetsItOnFire(item)) SetOnFire(orb);
+            if (OrbRules.IsThrownExplosive(item)) Harm(orb, OrbRules.ShareOf(item), item);
+        }
+
+        private static void ShowBreaking(global::ThrowablePickup pickup, Vector3 at)
+        {
+            var bottle = pickup.TryCast<global::BottlePickup>();
+            var prefab = pickup.spawnPrefabOnBreak;
+            var splash = bottle != null && !OrbRules.IsThrownExplosive(pickup.ItemID.ToString());
+            if (splash || prefab == null) prefab = bottle == null ? null : bottle.characterSplashPrefab;
+            var shown = EffectCopy.Make(prefab, at, false, "breaking on an orb");
+            if (shown == null) return;
+            Object.Destroy(shown, BlastLasts);
+            if (splash) Guard.Run(Feature, () => bottle.SetSplashColor(shown, bottle.liquidColor));
         }
 
         // The game's own collision can reach a brewnade first; then its handling is replaced.
@@ -259,7 +289,7 @@ namespace ExoddusMod.Plugin.Features
             var theGames = true;
             Guard.Run(Feature, () =>
             {
-                if (hitTransform == null || !OrbRules.SetsItOnFire(__instance.ItemID.ToString())) return;
+                if (hitTransform == null || !OrbRules.SwallowedByOrb(__instance.ItemID.ToString())) return;
                 var orb = OrbWith(hitTransform);
                 if (orb == null || orb.Destroyed) return;
                 theGames = false;
@@ -286,16 +316,46 @@ namespace ExoddusMod.Plugin.Features
                 var from = __state.Value;
                 var to = __instance.transform.position;
                 var length = (to - from).magnitude;
-                if (length <= 0f || length > LongestFlightPerFrame) return;
-                var orb = FindHit(from, to, __instance.transform, 0f, out _, out _);
+                if (length <= 0f || length > LongestShotPerFrame) return;
+                var orb = FindHit(from, to, __instance.transform, 0f, out var impact, out var normal);
                 if (orb == null) return;
+
+                var shooter = __instance.sligOwner;
+                if (!OrbRules.GunfireHarms(shooter != null, shooter != null && shooter.IsPossessed))
+                {
+                    if (Notes.ShouldLog("stray", Time.realtimeSinceStartup, out _))
+                        Probe.Note($"ORB {Name(orb)}: a shot from {(shooter == null ? "no slig" : shooter.gameObject.name)}, not possessed, passes");
+                    return;
+                }
 
                 var key = ((long)__instance.GetInstanceID() << 32) ^ (uint)orb.It.GetInstanceID();
                 var now = Time.time;
                 var counted = Bullets.TryGetValue(key, out var last) && now - last < SameContact;
                 Bullets[key] = now;
-                if (!counted) Harm(orb, OrbRules.ShotShare(MagazineOf(__instance)), "gunfire");
+                if (counted) return;
+                var magazine = MagazineOf(__instance);
+                Impact(__instance, Surface(orb, impact), normal);   // before the harm: destroying hides the orb
+                Harm(orb, OrbRules.ShotShare(magazine), "gunfire");
             });
+        }
+
+        // What the game does when a bullet strikes a wall: its sparks and ricochet sound, and the bullet is gone.
+        private static void Impact(global::Projectile bullet, Vector3 at, Vector3 normal)
+        {
+            if (!bullet.gameObject.activeInHierarchy) return;
+            bullet.transform.position = at;
+            bullet.SpawnNonCharacterHitFX(at, normal);
+            bullet.StopSoundEvents();
+            global::PoolManager.Instance.PoolObjectInstance(bullet.gameObject, false);
+        }
+
+        // The point of the visible surface towards where something came from.
+        private static Vector3 Surface(Orb orb, Vector3 from)
+        {
+            var centre = Centre(orb);
+            var way = from - centre;
+            var visible = Mathf.Max(0.2f, orb.Radius - MineRules.ObjectMargin);
+            return way.sqrMagnitude < 0.0001f ? centre : centre + way.normalized * visible;
         }
 
         // The magazine of the gun the bullet came from, if a slig fired it.
@@ -361,6 +421,7 @@ namespace ExoddusMod.Plugin.Features
 
             orb.Destroyed = true;
             Probe.Note($"ORB {Name(orb)} destroyed by {by}");
+            if (orb.Greeter != null) Guard.Run(Feature, () => orb.Greeter.StopAudio());
             PutOutFire(orb);
             // The game's own blast, as its damage routine would set it off. It does not remove the orb by itself.
             var where = Centre(orb);
@@ -447,6 +508,7 @@ namespace ExoddusMod.Plugin.Features
             orb.HiddenColliders.Clear();
             orb.HiddenLights.Clear();
             orb.SwitchedOff.Clear();
+            if (orb.Destroyed && orb.Greeter != null) Guard.Run(Feature, () => orb.Greeter.StartAudioLoops());
             orb.Destroyed = false;
         }
 
@@ -461,7 +523,7 @@ namespace ExoddusMod.Plugin.Features
                 Probe.Note($"ORB {Name(orb)}: no fire to put on it (brew grid {(grid == null ? "not found" : "has none")})");
                 return;
             }
-            orb.Fire = EffectCopy.Make(fire.gameObject, Centre(orb), true, "orb fire");
+            orb.Fire = EffectCopy.Make(fire.gameObject, Centre(orb), true, "orb fire", OrbRules.FireSize);
             if (orb.Fire != null) Object.Destroy(orb.Fire, OrbRules.BurningSeconds);
         }
 
@@ -487,6 +549,37 @@ namespace ExoddusMod.Plugin.Features
             var zap = true;
             Guard.Run(Feature, () => zap = !IsDestroyed(__instance));
             return zap;
+        }
+
+        private static bool DestroyedGreeterZapsNobody(global::Greeter __instance)
+        {
+            var zap = true;
+            Guard.Run(Feature, () => zap = !IsGone(__instance));
+            return zap;
+        }
+
+        /// <summary>Has this Greeter been destroyed? (It stays in the scene, unseen.)</summary>
+        public static bool IsGone(global::Greeter greeter)
+            => OrbsOf(greeter).Any(orb => orb.Destroyed);
+
+        private static IEnumerable<Orb> OrbsOf(global::Greeter greeter)
+            => Orbs.Values.Where(orb => orb.It != null && orb.Greeter != null
+                && orb.Greeter.GetInstanceID() == greeter.GetInstanceID());
+
+        private static void AtGreeterCheckpoint(global::Greeter __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                foreach (var orb in OrbsOf(__instance).ToList()) AtCheckpoint(orb.It);
+            });
+        }
+
+        private static void AfterGreeterRestore(global::Greeter __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                foreach (var orb in OrbsOf(__instance).ToList()) AfterRestore(orb.It);
+            });
         }
 
         private static void AtCheckpoint(global::ChantSuppressor __instance)
@@ -533,29 +626,32 @@ namespace ExoddusMod.Plugin.Features
             foreach (var orb in Orbs.Values)
             {
                 if (orb.It == null || orb.Destroyed || !orb.It.isActiveAndEnabled) continue;
-                var centre = Centre(orb);
-                var radius = orb.Radius + extraReach;
-                if (!Sweep.Reaches(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius, out var closest,
-                        out var distance))
+                for (var part = 0; part < orb.Parts.Count; part++)
                 {
-                    if (tellMisses != null && distance <= NearMissDistance)
-                        Miss(orb, tellMisses, "passed by", distance);
-                    continue;
+                    var centre = CentreOf(orb, part);
+                    var radius = orb.Parts[part].Radius + extraReach;
+                    if (!Sweep.Reaches(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius, out var closest,
+                            out var distance))
+                    {
+                        if (tellMisses != null && distance <= NearMissDistance)
+                            Miss(orb, tellMisses, "passed by", distance);
+                        continue;
+                    }
+                    string blocker = null;
+                    foreach (var leg in Sweep.SightLegs(ToNumerics(from), closest, ToNumerics(centre)))
+                    {
+                        blocker = MineSensor.Blocker(ToUnity(leg.From), ToUnity(leg.To), orb.Whole, flying);
+                        if (blocker != null) break;
+                    }
+                    if (blocker != null)
+                    {
+                        if (tellMisses != null) Miss(orb, tellMisses, $"blocked by {blocker}", distance);
+                        continue;
+                    }
+                    impact = ToUnity(Sweep.EntryPoint(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius));
+                    normal = (impact - centre).normalized;
+                    return orb;
                 }
-                string blocker = null;
-                foreach (var leg in Sweep.SightLegs(ToNumerics(from), closest, ToNumerics(centre)))
-                {
-                    blocker = MineSensor.Blocker(ToUnity(leg.From), ToUnity(leg.To), orb.Whole, flying);
-                    if (blocker != null) break;
-                }
-                if (blocker != null)
-                {
-                    if (tellMisses != null) Miss(orb, tellMisses, $"blocked by {blocker}", distance);
-                    continue;
-                }
-                impact = ToUnity(Sweep.EntryPoint(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius));
-                normal = (impact - centre).normalized;
-                return orb;
             }
             return null;
         }
@@ -592,22 +688,41 @@ namespace ExoddusMod.Plugin.Features
                 var id = found.GetInstanceID();
                 if (Orbs.ContainsKey(id)) continue;
                 var field = found.TryCast<global::ProximitySuppressor>();
-                if (field != null && field.greeterRef != null)   // a Greeter's own field
-                {
-                    if (LeftAlone.Add(id)) Probe.Note($"ORB left alone, belongs to a Greeter: {Path(found.transform)}");
-                    continue;
-                }
-
-                var whole = WholeOf(found.transform);
-                var models = Meshes(whole);
-                var orb = new Orb { It = found, Whole = whole, Models = models };
-                var size = 0f;
-                if (TryBounds(models, out var bounds))
-                    size = Mathf.Max(bounds.extents.x, Mathf.Max(bounds.extents.y, bounds.extents.z));
-                orb.Radius = Mathf.Max(SmallestOrbRadius, MineRules.HitRadius(size));
+                var greeter = field == null ? null : field.greeterRef;
+                var orb = greeter == null ? PlainOrb(found) : GreetersOrb(found, greeter);
                 Orbs[id] = orb;
-                Describe(orb, size);
+                Describe(orb);
             }
+        }
+
+        private static Orb PlainOrb(global::ChantSuppressor script)
+        {
+            var orb = new Orb { It = script, Whole = WholeOf(script.transform) };
+            AddPart(orb, Meshes(orb.Whole));
+            return orb;
+        }
+
+        // The orb a Greeter carries is what the player sees as a plain zapper. It can be hit on the orb and on the
+        // Greeter's body, and destroying it takes the whole Greeter. The light it casts is not something to hit.
+        private static Orb GreetersOrb(global::ChantSuppressor script, global::Greeter greeter)
+        {
+            var orb = new Orb { It = script, Greeter = greeter, Whole = greeter.transform };
+            var beam = greeter.lightBeamTransform;
+            var own = Meshes(script.transform);
+            var body = Meshes(greeter.transform)
+                .Where(m => !m.transform.IsChildOf(script.transform) && (beam == null || !m.transform.IsChildOf(beam)))
+                .ToArray();
+            if (own.Length > 0) AddPart(orb, own);
+            if (body.Length > 0 || own.Length == 0) AddPart(orb, body);
+            return orb;
+        }
+
+        private static void AddPart(Orb orb, Renderer[] models)
+        {
+            var size = 0f;
+            if (TryBounds(models, out var bounds))
+                size = Mathf.Max(bounds.extents.x, Mathf.Max(bounds.extents.y, bounds.extents.z));
+            orb.Parts.Add((models, Mathf.Max(SmallestOrbRadius, MineRules.HitRadius(size))));
         }
 
         // The script that makes an orb can sit on one part of it. The whole orb is the highest thing above it that
@@ -660,17 +775,17 @@ namespace ExoddusMod.Plugin.Features
                 .ToArray();
 
         // How an orb is put together, once for each, so that a hit that does not register can be explained.
-        private static void Describe(Orb orb, float size)
+        private static void Describe(Orb orb)
         {
             var centre = Centre(orb);
-            var solids = orb.Whole.GetComponentsInChildren<Collider>().Take(12).Select(c => string.Format(
-                CultureInfo.InvariantCulture, "{0}{1} at {2:F1}", c.gameObject.name, c.isTrigger ? "(trigger)" : "",
-                Vector3.Distance(c.bounds.center, centre)));
+            var parts = string.Join(", ", Enumerable.Range(0, orb.Parts.Count).Select(part => string.Format(
+                CultureInfo.InvariantCulture, "{0} meshes, radius {1:F2}, {2:F2} from the script", orb.Parts[part].Models.Length,
+                orb.Parts[part].Radius, Vector3.Distance(CentreOf(orb, part), orb.It.transform.position))));
+            var at = orb.It.transform.position;
             Probe.Note(string.Format(CultureInfo.InvariantCulture,
-                "ORB found {0}: kind {1}, script on {2}, whole {3}, model radius {4:F2}, hit radius {5:F2}, " +
-                "centre {6:F2} from the script, meshes {7}, colliders [{8}]",
-                Name(orb), orb.It.GetIl2CppType().Name, Path(orb.It.transform), orb.Whole.name, size, orb.Radius,
-                Vector3.Distance(centre, orb.It.transform.position), orb.Models.Length, string.Join(", ", solids)));
+                "ORB found {0}: kind {1}{2}, script on {3}, whole {4}, at ({5:F1},{6:F1},{7:F1}), parts [{8}]",
+                Name(orb), orb.It.GetIl2CppType().Name, orb.Greeter == null ? "" : " of " + orb.Greeter.gameObject.name,
+                Path(orb.It.transform), orb.Whole.name, at.x, at.y, at.z, parts));
         }
 
         private static string Path(Transform item)
@@ -695,8 +810,10 @@ namespace ExoddusMod.Plugin.Features
             return any;
         }
 
-        private static Vector3 Centre(Orb orb)
-            => TryBounds(orb.Models, out var bounds) ? bounds.center : orb.It.transform.position;
+        private static Vector3 Centre(Orb orb) => CentreOf(orb, 0);
+
+        private static Vector3 CentreOf(Orb orb, int part)
+            => TryBounds(orb.Parts[part].Models, out var bounds) ? bounds.center : orb.It.transform.position;
 
         private static string Name(Orb orb) => orb.It == null ? "(gone)" : orb.It.gameObject.name;
 

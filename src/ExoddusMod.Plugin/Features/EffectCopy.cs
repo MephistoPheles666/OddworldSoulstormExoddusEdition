@@ -10,7 +10,7 @@ namespace ExoddusMod.Plugin.Features
     /// </summary>
     internal static class EffectCopy
     {
-        public static GameObject Make(GameObject prefab, Vector3 at, bool keepGoing, string what)
+        public static GameObject Make(GameObject prefab, Vector3 at, bool keepGoing, string what, float size = 1f)
         {
             if (prefab == null) return null;
 
@@ -37,14 +37,15 @@ namespace ExoddusMod.Plugin.Features
             copy.name = "ExoddusMod " + what;
             foreach (var child in copy.GetComponentsInChildren<Transform>(true)) child.gameObject.SetActive(true);
 
+            copy.transform.localScale *= size;
+            foreach (var light in copy.GetComponentsInChildren<Light>(true)) light.range *= size;
+
             var systems = copy.GetComponentsInChildren<ParticleSystem>(true);
             foreach (var system in systems)
             {
-                if (keepGoing)
-                {
-                    var main = system.main;
-                    main.loop = true;
-                }
+                var main = system.main;
+                if (keepGoing) main.loop = true;
+                if (size != 1f) Shrink(system, size);
                 var emission = system.emission;
                 emission.enabled = true;
                 system.Play(true);
@@ -53,6 +54,23 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note($"EFFECT {what} copied from {prefab.name}: {systems.Length} particle systems; left out: " +
                        string.Join(", ", removed.Distinct()));
             return copy;
+        }
+
+        // Particles do not shrink with their object unless told to. The game is built without parts of Unity, so if
+        // that setting is missing, each particle's size and speed are scaled instead.
+        private static void Shrink(ParticleSystem system, float size)
+        {
+            try
+            {
+                system.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            }
+            catch (System.Exception e)
+            {
+                Probe.Note($"EFFECT scaling setting missing ({e.GetType().Name}); scaling particle size and speed");
+                var main = system.main;
+                main.startSizeMultiplier *= size;
+                main.startSpeedMultiplier *= size;
+            }
         }
 
         private static bool IsLooks(Component part)

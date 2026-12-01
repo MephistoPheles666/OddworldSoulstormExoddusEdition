@@ -220,3 +220,13 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Lövés:** 2 tár (`sligOwner.equippedGun.clipSettings.shotsPerReload`, ismeretlennél 30); egy lövedék egyszer számít. (Az eredeti "egy lövés elég" helyett.)
 - **Menü:** a szint-infó név alapján (`Level|Badges / Label|Data`), a helye a címkép alja és az első menüpont között félúton; ha a címkép nem mérhető, 2,65 sorköz. Napló: `HELP title picture`.
 - **Játékban semmi sem igazolt.**
+
+## 9. próba (`session-20261201-184158.log`) és javítások
+**Megrendelő:** a sima zapperen továbbra is minden átrepül; a szkenneres zapperen a golyók átrepülnek; a brew bottle a zapperen is beszennyezi a talajt; a nem megszállt sligek lövése is pusztítja a zappert (csak a megszállté sebezhesse); a stun mine-ok kontaktkor tegyenek apró robbanást; a brewnade tüze sokkal kisebb legyen. A 2 tár és a tűz követése jó. A főmenü hét felbontáson küldött képein a panel a cím és a menü között áll.
+
+- **Sima zapper, ok:** az előző feltételezés (falteszt) **téves volt** — a naplóban egyetlen "blocked" sincs; csak a szkenneres orb (r=1,57) közelében volt "passed by". A kihagyott Greeter-zapperek (`ORB left alone`) a magyarázat: a rögzített rázások ezen a szakaszon mind mozgó `ProximitySuppressor` objektumoktól jöttek a dobások sávjában (x=-3291,6; a dobások x=-3291,1). **Erős következtetés, játékban igazolandó.** A tervíró korábbi döntése volt a kihagyásuk.
+- **Javítás:** a Greeter zappere ugyanazokkal a szabályokkal pusztítható; található a gömbön és a Greeter testén; pusztuláskor az egész Greeter eltűnik, a hangja leáll; a `ProximitySuppressor.OddUpdate` (innen is küld sebzést Abe-nek), a `Greeter.ZapCharacter` és az észlelés tiltva; checkpoint a Greeter és a suppressor mentésén. A háttér-slig célkeresztje az elpusztult Greetert kihagyja.
+- **Lövés:** orbot csak megszállt slig lövése sebez; az megáll rajta (`SpawnNonCharacterHitFX`, majd `PoolManager`). Más lövés átmegy, mint az eredeti játékban. A lövedék képkockánkénti útkorlátja 30 -> 100 (a gyors fegyverek 33-at is megtesznek).
+- **Üvegek:** BrewBottle, WaterBottle, Brewnade az orbon nem törik el a játék módján; fröccsenés/robbanás látványa, semmi nem hullik le.
+- **Stun mine:** a repülő akna robbanásának 0,3-szoros másolata a felületen. **Tűz:** 0,35-szoros.
+- **Játékban semmi sem igazolt.**
