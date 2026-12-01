@@ -139,8 +139,17 @@ namespace ExoddusMod.Plugin.Features
                 LastSeen[id] = (impact, now);
                 // A smoke bomb broken here would have its smoke blown away by the blast: it bounces off and smokes
                 // where it lands.
-                if (!MineRules.ReleasesSmoke(__instance.ItemID.ToString()))
+                var item = __instance.ItemID.ToString();
+                if (!MineRules.ReleasesSmoke(item))
+                {
                     __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
+                    // A thrown explosive goes off with the mine it struck, not bounces away from the blast.
+                    if (OrbRules.IsThrownExplosive(item) && __instance.gameObject.activeInHierarchy)
+                    {
+                        __instance.BreakFromImpact(mine.transform, arriving, impact, normal, false, false);
+                        Probe.Note($"MINE {__instance.gameObject.name} set off with the mine it struck, still there: {__instance.gameObject.activeInHierarchy}");
+                    }
+                }
                 else
                     SmokeKeeper.Hold(__instance, impact);
                 Detonate(mine, $"thrown {__instance.gameObject.name}");   // in case the game's handler did not report it

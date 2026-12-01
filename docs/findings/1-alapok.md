@@ -320,3 +320,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Fehér szűrő a stun mine pukkanásán:** a villanás/ragyogás/képernyő nevű részecskéket kihagyja a másolat, a részecskeméret felső korlátja 0,25 (nem tölthet ki képernyőt). A részecskerendszerek nevei naplózva.
 - Játékban nem tesztelt.
 - **Szaggatás (20. javítás hibája):** a lángkeresés minden aknánál, negyedmásodpercenként végigkereste a jelenetet (`FindObjectsOfType` blobokra és részecskerendszerekre). Most fél másodpercenként egyszer, az összes aknára közösen keres, és csak a kamerától 45 egységen belüli aknákra; a haszontalan rács-lekérdezés kikerült.
+
+## 21. Játékteszt: Greeter-bevonat, ragadós bomba, stun mine az aknán
+
+- Aknák rendben (a tulajdonos megerősítette: tűz, füst, fagyasztás).
+- **Greeter nem lett zöld – ok:** ebben a menetben a (1) és (2) Greeter orbját a mod soha nem találta meg (`ORB found` csak a (3)-ra és a másik pályarészre), így a találat a játék saját útján ment, bevonat nélkül. Valószínűleg alvó/kikapcsolt Greeter inaktív orbja, amit a `FindObjectsOfType` nem lát. Most a Greetereket is közvetlenül keressük (`GetComponentInChildren(true)`), napló: `found through the Greeter`.
+- **Ragadós bomba távol tapad:** a tapadási pont a fél sugárra került (20. szakasz), de a bomba így is lejjebb lógott; gyanú: a játék a `StickTo` után leejti/csúsztatja. Most a mod minden képkockán a megütött részhez rögzíti (`Pinned`), napló: `sticky bomb put … from the orb's middle`.
+- **Stun mine az aknán:** a dobott robbanószer az akna érintésekor maga is felrobban (`BreakFromImpact`), nem pattan le. Napló: `set off with the mine it struck`.
+- Játékban nem tesztelt.

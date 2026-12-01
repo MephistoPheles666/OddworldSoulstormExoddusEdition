@@ -140,11 +140,32 @@ namespace ExoddusMod.Plugin.Features
         }
 
         /// <summary>Once a frame: explosives that have gone off, and flames.</summary>
+        // Sticky bombs on an orb: held where they struck, however the game lets them slip or fall.
+        private static readonly List<(global::ThrowablePickup Bomb, Transform On, Vector3 Local)> Pinned =
+            new List<(global::ThrowablePickup, Transform, Vector3)>();
+
+        private static void KeepPinned()
+        {
+            for (var i = Pinned.Count - 1; i >= 0; i--)
+            {
+                var (bomb, on, local) = Pinned[i];
+                if (bomb == null || on == null || !bomb.gameObject.activeInHierarchy)
+                {
+                    Pinned.RemoveAt(i);
+                    continue;
+                }
+                bomb.transform.position = on.TransformPoint(local);
+                var body = bomb.GetComponent<Rigidbody>();
+                if (body != null && !body.isKinematic) body.velocity = Vector3.zero;
+            }
+        }
+
         public static void Tick()
         {
             if (!Installed) return;
             Guard.Run(Feature, () =>
             {
+                KeepPinned();
                 var now = Time.time;
                 for (var i = OnTheirWay.Count - 1; i >= 0; i--)
                 {
@@ -245,7 +266,12 @@ namespace ExoddusMod.Plugin.Features
             var struck = MovingPart(orb);
             if (item == "StickyFizzyPow")
             {
-                pickup.StickTo(struck, StickingPlace(orb, impact));
+                var place = StickingPlace(orb, impact);
+                pickup.StickTo(struck, place);
+                Pinned.Add((pickup, struck, struck.InverseTransformPoint(place)));
+                Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                    "ORB {0}: sticky bomb put {1:F2} from the orb's middle, the game left it {2:F2} from where asked",
+                    Name(orb), (place - Centre(orb)).magnitude, (pickup.transform.position - place).magnitude));
                 return;
             }
 
@@ -927,6 +953,23 @@ namespace ExoddusMod.Plugin.Features
                 var greeter = field == null ? null : field.greeterRef;
                 var orb = greeter == null ? PlainOrb(found) : GreetersOrb(found, greeter);
                 Orbs[id] = orb;
+                Describe(orb);
+            }
+            // A Greeter asleep or switched off may keep its orb inactive, where the search above cannot see it.
+            foreach (var greeter in Object.FindObjectsOfType<global::Greeter>())
+            {
+                var script = greeter.GetComponentInChildren<global::ChantSuppressor>(true);
+                if (script == null)
+                {
+                    if (Notes.ShouldLog("noorb:" + greeter.GetInstanceID(), Time.realtimeSinceStartup, out _))
+                        Probe.Note($"ORB {greeter.gameObject.name}: a Greeter with no orb to be found");
+                    continue;
+                }
+                var id = script.GetInstanceID();
+                if (Orbs.ContainsKey(id)) continue;
+                var orb = GreetersOrb(script, greeter);
+                Orbs[id] = orb;
+                Probe.Note($"ORB {greeter.gameObject.name}: found through the Greeter (orb active: {script.gameObject.activeInHierarchy})");
                 Describe(orb);
             }
         }
