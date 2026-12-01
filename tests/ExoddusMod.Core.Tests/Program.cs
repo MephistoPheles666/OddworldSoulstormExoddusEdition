@@ -884,5 +884,32 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!EffectParts.Keep("Explosion", true) && !EffectParts.Keep("SphereCollider", false));
 }
 
+// Shape_AThrowStrikesAGreeterWhereItIsSeen_NotAMetreOrTwoShortOfIt
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    // an upright body part: 0.8 wide, 2.4 tall, 0.8 deep
+    var centre = V(0, 0, 0); var half = V(0.4f, 1.2f, 0.4f);
+    var margin = MeshShape.ThrownSize;
+    Check(margin <= 0.2f);
+    // straight at its side: the throw stops at the surface, not before
+    var hit = MeshShape.Meets(V(-5, 0, 0), V(5, 0, 0), centre, half, margin);
+    Check(hit != null);
+    Check(Math.Abs(hit!.Value.Entry.X - -(0.4f + margin)) < 0.001f, $"entry {hit.Value.Entry}");
+    Check(hit.Value.Normal.X < -0.99f);                                  // it bounces back the way it came
+    // high up the tall part still hits, because the shape is tall
+    Check(MeshShape.Meets(V(-5, 1.0f, 0), V(5, 1.0f, 0), centre, half, margin) != null);
+    // a metre beside it, where the old single big ball still caught it, nothing happens
+    Check(MeshShape.Meets(V(-5, 0, 1.0f), V(5, 0, 1.0f), centre, half, margin) == null);
+    Check(MeshShape.Meets(V(-5, 1.7f, 0), V(5, 1.7f, 0), centre, half, margin) == null);
+    // a ball-shaped part is a ball
+    var ball = MeshShape.Meets(V(-5, 0, 0), V(5, 0, 0), centre, V(0.6f, 0.6f, 0.6f), margin)!.Value;
+    Check(Math.Abs(ball.Entry.Length() - (0.6f + margin)) < 0.001f);
+    // a sheet with no thickness can still be struck
+    Check(MeshShape.Meets(V(-5, 0, 0), V(5, 0, 0), centre, V(0f, 0.5f, 0.5f), margin) != null);
+    // resting inside counts, with a direction to be pushed out
+    var inside = MeshShape.Meets(centre, centre, centre, half, margin);
+    Check(inside != null && inside.Value.Normal.Length() > 0.9f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

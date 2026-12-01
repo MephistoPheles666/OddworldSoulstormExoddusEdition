@@ -256,3 +256,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Fehér réteg — az ok következtetés:** a robbanás-másolatban megmaradtak a villanás-hálók a halványító szkript nélkül (mint a lámpák). A rövid másolatok most csak részecskéket tartanak meg (`EffectParts`). Ha a réteg a mod pukkanása nélkül (sima stun mine) is látszik, az a játék sajátja.
 - **Brew + flare:** `BrewCoat`: BrewBottle bevonja (a fröccsenés tartós, kicsinyített, követő másolata), utána a Flare meggyújtja (tűzmásolat), 60 mp (játékidő) után pusztul; checkpoint lemossa. **Csak a flare gyújtja meg** (a megrendelő szavai szerint); brewnade/lángszóró nem.
 - **Játékban nem igazolt.**
+
+## 13. próba
+**Megrendelő:** kő és smoke screen 10/10; a fehér réteg megszűnt. Hibák: a zapperen törő víz/brew bottle és a becsapódó brewnade néma; a brew nem teszi a zappert zöld ragacsossá (a sligeket igen); a Greeternél a tárgyak sokszor 1-2 méterrel a test előtt pattannak vagy tapadnak.
+
+- **Greeter, ok:** a test hálói egyetlen gömbben (napló: sugár 1,75 + ráhagyás); a ragadós tárgy mindig a gömb(zapper) felületére került. **Javítás:** a Greeter minden hálója külön, a saját dobozát kitöltő lekerekített forma (`MeshShape`, 0,15 ráhagyás), térben vagy képernyőn; a ragadás/fröccsenés a ténylegesen eltalált ponton. A zapperek formája változatlan. Napló: `ORB ... pieces` (hálónevek, méretek, a játék saját teste).
+- **Hang:** `pickup.audioEvents.PlayBreak` + a brewnade-robbanás `Explosion.soundEffect`-je, külön hangforrás-objektumról.
+- **Ragacs:** a sligeknél a karakter saját shaderje rajzolja (`BrewableCharacter`, `_Brew*`). Ha a célnak van `BrewableCharacter`-e, a játék vonja be; különben az anyagmásolatok zöldek és fényesek (`BrewGoo`). A korábbi ismétlődő fröccsenés-másolat törölve. Hogy a zapper shaderje mely tulajdonságokat ismeri, csak futáskor derül ki (napló: `GOO shader ...`).
+- **Játékban nem igazolt.**

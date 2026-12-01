@@ -20,6 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
+        private const float SoundLasts = 8f;
         private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it
         private const float SmallestStep = 0.02f;
         private const float ForgetAfterSeconds = 0.5f;   // a longer gap: the pooled object has been reused
@@ -42,7 +43,11 @@ namespace ExoddusMod.Plugin.Features
             public readonly List<GameObject> SwitchedOff = new List<GameObject>();     // its scanners
             public readonly List<Light> HiddenLights = new List<Light>();
             // The places that can be hit, each with its own size: the orb, and for a Greeter's also its body.
-            public readonly List<(Renderer[] Models, float Radius)> Parts = new List<(Renderer[], float)>();
+            // A shaped part is one mesh, struck where it is seen; otherwise a ball around its meshes.
+            public readonly List<(Renderer[] Models, float Radius, bool Shaped)> Parts =
+                new List<(Renderer[], float, bool)>();
+            public Vector3? StruckAt3D;          // on a shaped part: the point of its surface last struck
+            public Transform StruckMesh;
             public Renderer[] Models => Parts[0].Models;
             public float Radius => Parts[0].Radius;
             public global::Greeter Greeter;     // set if the orb is a Greeter's: then the whole Greeter goes
@@ -53,7 +58,7 @@ namespace ExoddusMod.Plugin.Features
             public float StruckAt = float.NegativeInfinity;   // by something thrown
             public GameObject Fire;
             public BrewCoat Brew = new BrewCoat();
-            public GameObject Coat;
+            public BrewGoo Goo;
             public readonly List<Renderer> HiddenModels = new List<Renderer>();
             public readonly List<Collider> HiddenColliders = new List<Collider>();
         }
@@ -149,7 +154,6 @@ namespace ExoddusMod.Plugin.Features
                 {
                     if (orb.It == null) continue;
                     if (orb.Fire != null) orb.Fire.transform.position = Centre(orb);
-                    if (orb.Coat != null) orb.Coat.transform.position = Centre(orb);
                 }
 
                 foreach (var orb in Orbs.Values.ToList())
@@ -250,7 +254,7 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} struck by {1} (harm so far {2:F2})",
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
-            Brew(orb, pickup, item);
+            Brew(orb, item);
             if (OrbRules.PopsOnContact(item))
             {
                 var pop = EffectCopy.Make(MineBurst(orb), Surface(orb, pickup.transform.position), false,
@@ -275,29 +279,43 @@ namespace ExoddusMod.Plugin.Features
                 Name(orb), item, orb.Damage.Total));
             orb.StruckAt = Time.time;
             ShowBreaking(pickup, at);
-            Brew(orb, pickup, item);
+            SoundBreaking(pickup, at);
+            Brew(orb, item);
             pickup.RemoveFromGameWorld();
             if (OrbRules.SetsItOnFire(item) && !orb.Brew.Burning) SetOnFire(orb, OrbRules.BurningSeconds);
             if (OrbRules.IsThrownExplosive(item)) Harm(orb, ShareOf(orb, item), item);
         }
 
         // Brew coats the orb; a flare striking a coated one lights it.
-        private static void Brew(Orb orb, global::ThrowablePickup pickup, string item)
+        private static void Brew(Orb orb, string item)
         {
             var wasCoated = orb.Brew.Coated;
             var lit = orb.Brew.Strike(item, Time.time);
             if (!wasCoated && orb.Brew.Coated)
             {
                 Probe.Note($"ORB {Name(orb)} is coated in brew");
-                var bottle = pickup.TryCast<global::BottlePickup>();
-                orb.Coat = EffectCopy.Make(bottle == null ? null : bottle.characterSplashPrefab, Centre(orb), true,
-                    "brew coat", OrbRules.CoatSize);
-                if (orb.Coat != null) Guard.Run(Feature, () => bottle.SetSplashColor(orb.Coat, bottle.liquidColor));
+                Guard.Run(Feature, () => orb.Goo = BrewGoo.Put(orb.Whole, orb.Parts.SelectMany(part => part.Models)));
             }
             if (!lit) return;
             Probe.Note($"ORB {Name(orb)}: the brew on it is set alight, it blows up in {OrbRules.BrewBurnSeconds:F0} s");
             PutOutFire(orb);
             SetOnFire(orb, OrbRules.BrewBurnSeconds + 5f);
+        }
+
+        // A bottle taken off an orb never breaks the game's way, so its sounds are played for it: the breaking, and
+        // for a brewnade the bang its burst would make. They sound from a spot of their own, as the bottle is gone.
+        private static void SoundBreaking(global::ThrowablePickup pickup, Vector3 at)
+        {
+            var speaker = new GameObject("ExoddusMod sound");
+            speaker.transform.position = at;
+            Object.Destroy(speaker, SoundLasts);
+            Guard.Run(Feature, () => pickup.audioEvents.PlayBreak(speaker));
+            Guard.Run(Feature, () =>
+            {
+                var prefab = pickup.spawnPrefabOnBreak;
+                var burst = prefab == null ? null : prefab.GetComponent<global::Explosion>();
+                if (burst != null && burst.soundEffect != null) burst.soundEffect.Post(speaker);
+            });
         }
 
         private static void ShowBreaking(global::ThrowablePickup pickup, Vector3 at)
@@ -378,6 +396,8 @@ namespace ExoddusMod.Plugin.Features
         // The point of the visible surface towards where something came from.
         private static Vector3 Surface(Orb orb, Vector3 from)
         {
+            if (orb.StruckAt3D != null) return orb.StruckAt3D.Value;
+
             var centre = Centre(orb);
             var way = from - centre;
             var visible = Mathf.Max(0.2f, orb.Radius - MineRules.ObjectMargin);
@@ -574,8 +594,8 @@ namespace ExoddusMod.Plugin.Features
 
         private static void WashOff(Orb orb)
         {
-            if (orb.Coat != null) Object.Destroy(orb.Coat);
-            orb.Coat = null;
+            if (orb.Goo != null) Guard.Run(Feature, () => orb.Goo.WashOff());
+            orb.Goo = null;
             orb.Brew = new BrewCoat();
         }
 
@@ -682,6 +702,13 @@ namespace ExoddusMod.Plugin.Features
                 if (orb.It == null || orb.Destroyed || !orb.It.isActiveAndEnabled) continue;
                 for (var part = 0; part < orb.Parts.Count; part++)
                 {
+                    if (orb.Parts[part].Shaped)
+                    {
+                        if (!MeetsShape(orb, orb.Parts[part].Models[0], camera, from, to, extraReach, flying,
+                                tellMisses, out impact, out normal))
+                            continue;
+                        return orb;
+                    }
                     var centre = CentreOf(orb, part);
                     var size = orb.Parts[part].Radius;
                     var radius = size + extraReach;
@@ -730,10 +757,60 @@ namespace ExoddusMod.Plugin.Features
                             "ORB {0} crossed on screen, {1:F1} off in depth", Name(orb), behind));
                     impact = ToUnity(Sweep.EntryPoint(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius));
                     normal = (impact - centre).normalized;
+                    orb.StruckAt3D = null;
+                    orb.StruckMesh = null;
                     return orb;
                 }
             }
             return null;
+        }
+
+        // A Greeter is struck where its pieces are seen: each mesh in the shape of its own box, in the world or, if it
+        // hangs behind the lane, across the screen.
+        private static bool MeetsShape(Orb orb, Renderer model, Camera camera, Vector3 from, Vector3 to,
+            float extraReach, Transform flying, string tellMisses, out Vector3 impact, out Vector3 normal)
+        {
+            impact = to;
+            normal = Vector3.up;
+            if (model == null || !model.enabled) return false;
+
+            var bounds = model.bounds;
+            var centre = bounds.center;
+            var half = bounds.extents;
+            var margin = MeshShape.ThrownSize + extraReach;
+            var scale = 1f;
+            var hit = MeshShape.Meets(ToNumerics(from), ToNumerics(to), ToNumerics(centre), ToNumerics(half), margin);
+            if (hit == null && camera != null)
+            {
+                var seen = SeenOnScreen.AtDepthOf(ToNumerics(camera.transform.position),
+                    ToNumerics(camera.transform.forward), ToNumerics(centre), ToNumerics(to));
+                if (seen != null)
+                {
+                    centre = ToUnity(seen.Value.Where);
+                    scale = seen.Value.Scale;
+                    hit = MeshShape.Meets(ToNumerics(from), ToNumerics(to), ToNumerics(centre),
+                        ToNumerics(half * scale), margin);
+                }
+            }
+            if (hit == null) return false;
+
+            var entry = ToUnity(hit.Value.Entry);
+            foreach (var leg in Sweep.SightLegs(ToNumerics(from), hit.Value.Entry, ToNumerics(centre)))
+            {
+                var blocker = MineSensor.Blocker(ToUnity(leg.From), ToUnity(leg.To), orb.Whole, flying);
+                if (blocker == null) continue;
+                if (tellMisses != null) Miss(orb, tellMisses, $"blocked by {blocker}", Vector3.Distance(entry, centre));
+                return false;
+            }
+
+            impact = entry;
+            normal = ToUnity(hit.Value.Normal);
+            // Back from where it was seen to where the surface really is.
+            orb.StruckAt3D = scale == 1f || camera == null
+                ? entry
+                : camera.transform.position + (entry - camera.transform.position) / scale;
+            orb.StruckMesh = model.transform;
+            return true;
         }
 
         private static void Miss(Orb orb, string what, string why, float distance)
@@ -746,6 +823,7 @@ namespace ExoddusMod.Plugin.Features
         // What moves when the orb moves, for things that stick to it.
         private static Transform MovingPart(Orb orb)
         {
+            if (orb.StruckMesh != null) return orb.StruckMesh;
             var model = orb.Models.FirstOrDefault(m => m != null && m.enabled);
             return model != null ? model.transform : orb.It.transform;
         }
@@ -786,17 +864,18 @@ namespace ExoddusMod.Plugin.Features
             var body = Meshes(greeter.transform)
                 .Where(m => !m.transform.IsChildOf(script.transform) && (beam == null || !m.transform.IsChildOf(beam)))
                 .ToArray();
-            if (own.Length > 0) AddPart(orb, own);
-            if (body.Length > 0 || own.Length == 0) AddPart(orb, body);
+            // One shaped part for each mesh: a single ball around the whole body reached a metre or two past it.
+            foreach (var mesh in own.Concat(body)) AddPart(orb, new[] { mesh }, shaped: true);
+            if (orb.Parts.Count == 0) AddPart(orb, own);
             return orb;
         }
 
-        private static void AddPart(Orb orb, Renderer[] models)
+        private static void AddPart(Orb orb, Renderer[] models, bool shaped = false)
         {
             var size = 0f;
             if (TryBounds(models, out var bounds))
                 size = Mathf.Max(bounds.extents.x, Mathf.Max(bounds.extents.y, bounds.extents.z));
-            orb.Parts.Add((models, Mathf.Max(SmallestOrbRadius, MineRules.HitRadius(size))));
+            orb.Parts.Add((models, Mathf.Max(SmallestOrbRadius, MineRules.HitRadius(size)), shaped));
         }
 
         // The script that makes an orb can sit on one part of it. The whole orb is the highest thing above it that
@@ -860,6 +939,15 @@ namespace ExoddusMod.Plugin.Features
                 "ORB found {0}: kind {1}{2}, script on {3}, whole {4}, at ({5:F1},{6:F1},{7:F1}), parts [{8}]",
                 Name(orb), orb.It.GetIl2CppType().Name, orb.Greeter == null ? "" : " of " + orb.Greeter.gameObject.name,
                 Path(orb.It.transform), orb.Whole.name, at.x, at.y, at.z, parts));
+            if (orb.Greeter == null) return;
+            var body = orb.Greeter.GetComponent<CharacterController>();
+            Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} pieces: {1}; the game's own body {2}",
+                orb.Greeter.gameObject.name,
+                string.Join(", ", orb.Parts.Where(part => part.Shaped).Select(part => string.Format(
+                    CultureInfo.InvariantCulture, "{0} {1:F2}x{2:F2}x{3:F2}", part.Models[0].gameObject.name,
+                    part.Models[0].bounds.size.x, part.Models[0].bounds.size.y, part.Models[0].bounds.size.z))),
+                body == null ? "none" : string.Format(CultureInfo.InvariantCulture, "radius {0:F2} height {1:F2}",
+                    body.radius, body.height)));
         }
 
         private static string Path(Transform item)

@@ -14,7 +14,6 @@ namespace ExoddusMod.Core
         public const float BurningSeconds = 120f;    // how long it stays alight after a brewnade
 
         public const float BrewBurnSeconds = 60f;    // brew coat set alight by a flare: this long, then it blows up
-        public const float CoatSize = 0.5f;          // of the game's brew splash, dripping off a coated orb
         public const float FireSize = 0.35f;         // of the game fire that is copied onto a burning orb
         public const float PopSize = 0.3f;           // of an explosion, for a stun mine popping on the surface
 
