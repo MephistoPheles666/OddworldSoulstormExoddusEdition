@@ -20,11 +20,15 @@ namespace ExoddusMod.Plugin.Features
         private readonly List<(Renderer Model, Material[] Own, Material[] Copies)> _painted =
             new List<(Renderer, Material[], Material[])>();
         private global::BrewableCharacter _coatedByTheGame;
+        private Color _colour = Goo;
+        private float _share = GreenShare;
 
-        public static BrewGoo Put(Transform on, IEnumerable<Renderer> models)
+        /// <param name="colour">Another colour than the brew's green (frost, for instance); the game's own coating,
+        /// which is always brew, is then not used.</param>
+        public static BrewGoo Put(Transform on, IEnumerable<Renderer> models, Color? colour = null, float share = GreenShare)
         {
-            var goo = new BrewGoo();
-            var brewable = on.GetComponentInChildren<global::BrewableCharacter>();
+            var goo = new BrewGoo { _colour = colour ?? Goo, _share = share };
+            var brewable = colour == null ? on.GetComponentInChildren<global::BrewableCharacter>() : null;
             if (brewable != null)
             {
                 brewable.SetBrewQuantity(brewable.mMaxBrewQty, true);
@@ -48,7 +52,7 @@ namespace ExoddusMod.Plugin.Features
                 var set = new List<string>();
                 foreach (var name in Colours.Where(material.HasProperty))
                 {
-                    material.SetColor(name, Color.Lerp(material.GetColor(name), Goo, GreenShare));
+                    material.SetColor(name, Color.Lerp(material.GetColor(name), _colour, _share));
                     set.Add(name);
                 }
                 foreach (var name in Shine.Where(material.HasProperty))
@@ -58,12 +62,12 @@ namespace ExoddusMod.Plugin.Features
                 }
                 if (material.HasProperty("_BrewColor"))
                 {
-                    material.SetColor("_BrewColor", Goo);
+                    material.SetColor("_BrewColor", _colour);
                     set.Add("_BrewColor");
                 }
                 if (material.HasProperty("_EmissionColor"))
                 {
-                    material.SetColor("_EmissionColor", material.GetColor("_EmissionColor") + Goo * 0.12f);
+                    material.SetColor("_EmissionColor", material.GetColor("_EmissionColor") + _colour * 0.12f);
                     set.Add("_EmissionColor");
                 }
                 var shader = material.shader == null ? "?" : material.shader.name;

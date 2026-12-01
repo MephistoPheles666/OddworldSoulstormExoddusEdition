@@ -969,5 +969,27 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(MineRules.IsOnTheGround("ToggleMine") && MineRules.IsOnTheGround("ProximityMine") && !MineRules.IsOnTheGround("FlyingMine"));
 }
 
+// Mines_SixSecondsOfFoamFreezeAGroundMine_ForHalfAMinute
+{
+    var foam = new FoamClock();
+    var frozenAt = -1f;
+    const float frame = 0.02f;
+    // 4 seconds of foam, a pause, then more; drops arrive every third frame while spraying
+    for (var i = 0; i < 600 && frozenAt < 0f; i++)
+    {
+        var time = i * frame;
+        var spraying = time < 4f || time >= 6f;
+        if (spraying && i % 3 == 0) foam.DropArrived(time);
+        if (foam.Add(time, frame)) frozenAt = time;
+    }
+    Check(frozenAt > 6f, "not before the second spray");
+    Check(foam.Sprayed > 5.9f && foam.Sprayed < 6.3f, $"sprayed {foam.Sprayed}");
+    Check(MineRules.FrozenSeconds == 30f && MineRules.FoamSeconds == 6f);
+    Check(!foam.Add(100f, frame) && !foam.Frozen(frozenAt + 29f) == false);      // frozen for half a minute
+    Check(foam.Frozen(frozenAt + 29.9f) && !foam.Frozen(frozenAt + 30.1f));
+    foam.Reset();
+    Check(!foam.Frozen(frozenAt + 1f) && foam.Sprayed == 0f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

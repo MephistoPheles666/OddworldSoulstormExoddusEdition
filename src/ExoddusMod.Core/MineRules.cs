@@ -8,6 +8,9 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
+        public const float FoamSeconds = 6f;       // of extinguisher foam on a ground mine
+        public const float FrozenSeconds = 30f;    // and it is inert for this long
+
         /// <summary>The longest distance a shot, rocket or flame can have flown in one frame and still be one flight.</summary>
         public const float LongestFlightPerFrame = 100f;
 

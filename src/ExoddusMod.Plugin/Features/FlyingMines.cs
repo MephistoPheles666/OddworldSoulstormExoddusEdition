@@ -34,6 +34,8 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::BaseBlob), "OddUpdate"),
                 postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterFlameMove)));
 
+            MineFreezer.Install(harmony);
+
             // Gunfire: the game's own bullet ray is not known to see mines, so each frame's flight is checked here.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "OddUpdate"),
                 prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeBulletMove)),

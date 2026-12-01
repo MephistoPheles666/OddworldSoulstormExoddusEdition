@@ -295,5 +295,5 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Láng:** bármely égő csepp (`mIsOnFire`), nem csak a `Fire`/`AbeFlameThrower` típus.
 - **Smoke bomba:** az aknánál nem törik el a robbanásban (a robbanás szele elfújná a füstöt); lepattan, és ott füstöl, ahol földet ér. A játék saját ütközése ezt nem érinti.
 - **Sticky:** 0,25-tel a felületbe.
-- **Poroltó:** nincs megvalósítva, kérdés a megrendelőhöz (kit fagyasszon le, meddig). Két javasolt hely: a lebegő aknák mozgása `FlyingMine.m_cSpeed`/`m_isPaused`, a Greeter `rollSpeed`.
+- **Poroltó (megrendelő: "csak a földi aknák"):** `MineFreezer`: 6 mp összesített hab (`BlobType.Foam`, `FoamClock`) után a földi akna kikapcsol (`IsEnabled=false`, collidereivel együtt, hogy a játék triggerei se működjenek), fehérre fest, 30 mp-re (tervíró döntése, a megrendelő számot nem mondott) tehetetlen, majd visszaáll. Napló: `MINE ... frozen / thawed`.
 - **Játékban nem igazolt.**
