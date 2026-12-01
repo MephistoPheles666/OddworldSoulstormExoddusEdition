@@ -281,3 +281,10 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Sticky:** 0,1-gyel a felületbe ülteti a bombát.
 - **Földi aknák:** a `ProximityMine` a dobott tárgyaktól robban (a lövésektől nem, a megrendelő szavai szerint csak tárgyaktól).
 - **Játékban nem igazolt.**
+
+## 16. kérés: sligek fegyverei és az aknák
+**Megrendelő:** a sligek lövései, aknavetői és lángszórói is robbantsák fel az aknákat.
+- A játékban a slig-fegyverek: golyók (`Projectile`: standard, minigun, shotgun, sniper, gránátos is), rakéta (`BazookaProjectile`), aknavetős lövedék (`MortarRound`), láng (`BaseBlob`, `Fire`; Abe lángszórója: `AbeFlameThrower`). Mindegyik kap egy képkockánkénti szakasz-vizsgálatot (`FlyingMines.AfterFlight`), a golyók már korábban is.
+- Most a **földi aknákat** (`ProximityMine`) is felrobbantják a lövések (korábban csak dobott tárgyak), a lebegőket pedig a rakéta, az aknavető és a láng is. A lövedékenkénti szakaszhatár 30 -> 100 egység (a gyors golyók egy képkocka alatt 33-at tesznek meg).
+- Az aknavető/rakéta saját robbanása a játék láncrobbanásán át eddig is hathatott; ezt nem vizsgáltuk. A kiindulási hely hibája (újrahasznosított lövedék első képkockája) a rövid ideig tartó emlékkel ki van védve, de a lövedékobjektumok `OnEnterPool`-jára nincs külön hook.
+- **Játékban nem igazolt.**

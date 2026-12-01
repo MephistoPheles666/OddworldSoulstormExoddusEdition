@@ -8,7 +8,8 @@ namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
     /// Flying mines go off the moment they are hit, and the mines lying on the ground go off when anything thrown
-    /// strikes them. Chain reactions keep the game's own delays.
+    /// strikes them, and shots, rockets, mortar rounds and flames of any kind set both off. Chain reactions keep the
+    /// game's own delays.
     /// </summary>
     internal static class FlyingMines
     {
@@ -25,6 +26,14 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::ThrowablePickup), "OddFixedUpdate"),
                 prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeThrownObjectStep)));
 
+            // Rockets, mortar rounds and flames: each is followed the same way, and sets a mine off where it touches one.
+            harmony.Patch(AccessTools.Method(typeof(global::BazookaProjectile), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterRocketMove)));
+            harmony.Patch(AccessTools.Method(typeof(global::MortarRound), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterMortarMove)));
+            harmony.Patch(AccessTools.Method(typeof(global::BaseBlob), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(FlyingMines), nameof(AfterFlameMove)));
+
             // Gunfire: the game's own bullet ray is not known to see mines, so each frame's flight is checked here.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "OddUpdate"),
                 prefix: new HarmonyMethod(typeof(FlyingMines), nameof(BeforeBulletMove)),
@@ -32,7 +41,39 @@ namespace ExoddusMod.Plugin.Features
         }
 
         // A longer jump than this in one frame is not flight (the bullet went back to its pool).
-        private const float LongestFlightPerFrame = 30f;
+        private const float LongestFlightPerFrame = MineRules.LongestFlightPerFrame;
+
+        private static readonly Dictionary<int, (Vector3 Position, float Time)> Flown =
+            new Dictionary<int, (Vector3, float)>();
+
+        private static void AfterRocketMove(global::BazookaProjectile __instance) => AfterFlight(__instance, "a rocket");
+
+        private static void AfterMortarMove(global::MortarRound __instance) => AfterFlight(__instance, "a mortar round");
+
+        private static void AfterFlameMove(global::BaseBlob __instance)
+        {
+            if (MineRules.FlameSetsOffMines(__instance.mType.ToString())) AfterFlight(__instance, "flames");
+        }
+
+        // Whatever flies by, each frame's stretch of its flight is tried against the mines.
+        private static void AfterFlight(Component flying, string cause)
+        {
+            Guard.Run(Feature, () =>
+            {
+                var id = flying.GetInstanceID();
+                var to = flying.transform.position;
+                var now = Time.time;
+                var known = Flown.TryGetValue(id, out var last) && now - last.Time <= ForgetAfterSeconds;
+                if (Flown.Count > 2000) Flown.Clear();
+                Flown[id] = (to, now);
+                if (!known) return;
+
+                var length = (to - last.Position).magnitude;
+                if (length < SmallestStep || length > LongestFlightPerFrame) return;
+                var mine = MineSensor.FindHit(last.Position, to, flying.transform, out _, out _, groundMines: true);
+                if (mine != null) Detonate(mine, cause);
+            });
+        }
 
         private static void BeforeBulletMove(global::Projectile __instance, out Vector3? __state)
         {
@@ -51,7 +92,7 @@ namespace ExoddusMod.Plugin.Features
                 var length = (to - from).magnitude;
                 if (length <= 0f || length > LongestFlightPerFrame) return;
 
-                var mine = MineSensor.FindHit(from, to, __instance.transform, out _, out _);
+                var mine = MineSensor.FindHit(from, to, __instance.transform, out _, out _, groundMines: true);
                 if (mine != null) Detonate(mine, "shot");
             });
         }

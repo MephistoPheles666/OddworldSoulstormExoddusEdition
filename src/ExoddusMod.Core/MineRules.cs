@@ -8,6 +8,12 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
+        /// <summary>The longest distance a shot, rocket or flame can have flown in one frame and still be one flight.</summary>
+        public const float LongestFlightPerFrame = 100f;
+
+        /// <summary>Burning drops, the sligs' and Abe's, set a mine off; water, foam and brew do not.</summary>
+        public static bool FlameSetsOffMines(string blobType) => blobType == "Fire" || blobType == "AbeFlameThrower";
+
         /// <summary>
         /// Solid to the game's tests but not to the eye or to a throw: what hides characters from sight.
         /// </summary>

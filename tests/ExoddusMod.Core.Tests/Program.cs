@@ -952,5 +952,12 @@ Check(!ForegroundAim.Active(true, true, false));
         Check(!OrbRules.NeedsTheModsHandling(item), item);        // the game's own bounce is just right
 }
 
+// Mines_FlamesAndAllSligShotsSetThemOff
+{
+    Check(MineRules.FlameSetsOffMines("Fire") && MineRules.FlameSetsOffMines("AbeFlameThrower"));   // sligs' and Abe's flames
+    Check(!MineRules.FlameSetsOffMines("Water") && !MineRules.FlameSetsOffMines("Foam") && !MineRules.FlameSetsOffMines("Brew"));
+    Check(MineRules.LongestFlightPerFrame >= 100f);          // the fastest bullets cover over thirty units in a frame
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;
