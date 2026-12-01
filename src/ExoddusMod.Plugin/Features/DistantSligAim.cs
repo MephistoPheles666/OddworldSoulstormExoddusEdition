@@ -62,7 +62,8 @@ namespace ExoddusMod.Plugin.Features
             var aim = Aiming(slig) ? FindAim(camera, abe, slig, normal) : null;
             var wanted = Gunner.Facing(ToNumerics(slig.transform.position), aim?.Spot, aim?.AtNearPlatform ?? false, right,
                 Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
-                Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow));
+                Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
+                _facing == null ? (NumericsVector?)null : ToNumerics(_facing.Value));
             if (wanted != null) _facing = ToUnity(wanted.Value);
 
             // Re-applied every frame: the game would otherwise turn it back to its own idea of the heading.

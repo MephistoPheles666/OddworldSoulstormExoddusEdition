@@ -342,10 +342,31 @@ Check(!ForegroundAim.Active(true, true, false));
     // aiming sideways: it faces the side of the spot, staying in its own lane; keys do not matter
     Check(Near(Gunner.Facing(slig, V(2, 9, 38), false, right, false, true), V(-1, 0, 0)));
     Check(Near(Gunner.Facing(slig, V(18, 1, 43), false, right, true, false), V(1, 0, 0)));
-    // aiming at the near platform: it turns its whole body towards the spot, level
-    Check(Near(Gunner.Facing(slig, V(10, -9, 10), true, right, false, false), V(0, 0, -1)));
-    Check(Gunner.Facing(slig, V(10, -9, 40), true, right, false, false) == null);      // straight below: no heading
+    // aiming at the near platform: it leans towards the spot, but never further than the game's aiming can take
+    static float DegreesFrom(System.Numerics.Vector3? heading, System.Numerics.Vector3 side)
+        => MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(heading!.Value, side), -1f, 1f)) * 180f / MathF.PI;
+    var steep = Gunner.Facing(slig, V(12, -9, 10), true, right, false, false);          // almost straight at the camera
+    Check(Math.Abs(DegreesFrom(steep, V(1, 0, 0)) - Gunner.MaxTiltDegrees) < 0.1f);
+    Check(steep!.Value.Z < 0f && steep.Value.Y == 0f);                                   // leaning towards the spot, level
+    var gentle = Gunner.Facing(slig, V(110, 0, 22), true, right, false, false);          // about 10 degrees
+    Check(Math.Abs(DegreesFrom(gentle, V(1, 0, 0)) - 10.2f) < 0.3f);
+    var farLeft = Gunner.Facing(slig, V(-30, -9, 10), true, right, false, false);
+    Check(DegreesFrom(farLeft, V(-1, 0, 0)) <= Gunner.MaxTiltDegrees + 0.1f);            // it does cross to the other side
 }
+// Gunner_StraightAheadItKeepsItsSideInsteadOfFlickering
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var right = V(1, 0, 0); var slig = V(10, 5, 40);
+    var facingLeft = V(-1, 0, 0); var facingRight = V(1, 0, 0);
+    foreach (var nudge in new[] { 9.5f, 10f, 10.5f })                                    // wobbling around straight ahead
+    {
+        Check(Gunner.Facing(slig, V(nudge, -9, 10), true, right, false, false, facingLeft)!.Value.X < 0f);
+        Check(Gunner.Facing(slig, V(nudge, -9, 10), true, right, false, false, facingRight)!.Value.X > 0f);
+    }
+    Check(Gunner.Facing(slig, V(25, -9, 10), true, right, false, false, facingLeft)!.Value.X > 0f);   // clearly right
+    Check(Gunner.Facing(slig, V(-5, -9, 10), true, right, false, false, facingRight)!.Value.X < 0f);  // clearly left
+}
+
 // Gunner_ASidewaysShotLeavesFromTheGunSoWhateverIsInTheWayIsHit
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);

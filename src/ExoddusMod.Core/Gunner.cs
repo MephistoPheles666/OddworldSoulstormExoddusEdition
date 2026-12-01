@@ -9,6 +9,16 @@ namespace ExoddusMod.Core
     /// </summary>
     public static class Gunner
     {
+        /// <summary>
+        /// How far the body may lean from side-on towards the camera. The game's aiming works relative to the
+        /// body and starts to flap between aiming and turning when the body points much further out (seen in play:
+        /// fine up to about 30 degrees, broken near 90). The bullets go to the aimed spot regardless.
+        /// </summary>
+        public const float MaxTiltDegrees = 25f;
+
+        // A spot this close to straight ahead or behind (as a share of its level distance) says nothing about a side.
+        private const float KeepSideWithin = 0.15f;
+
         /// <summary>The level direction along the platform that is "right" for the player.</summary>
         public static Vector3 ScreenRight(Vector3 laneNormal, Vector3 cameraRight)
         {
@@ -17,11 +27,11 @@ namespace ExoddusMod.Core
         }
 
         /// <summary>
-        /// The level direction to face, or null to leave it as it is. With a spot aimed at, the spot decides:
-        /// sideways, the side it is on; at the near platform, straight towards it. Otherwise the left and right keys.
+        /// The level direction to face, or null to leave it as it is. With a spot aimed at, the spot decides the
+        /// side, and at the near platform the body also leans towards it. Otherwise the left and right keys decide.
         /// </summary>
         public static Vector3? Facing(Vector3 slig, Vector3? spot, bool atNearPlatform, Vector3 screenRight,
-            bool leftKey, bool rightKey)
+            bool leftKey, bool rightKey, Vector3? current = null)
         {
             if (spot == null)
             {
@@ -30,15 +40,30 @@ namespace ExoddusMod.Core
             }
 
             var way = spot.Value - slig;
-            if (!atNearPlatform)
-            {
-                var side = Vector3.Dot(way, screenRight);
-                if (side == 0f) return null;
-                return side > 0f ? screenRight : -screenRight;
-            }
-
             var level = new Vector3(way.X, 0f, way.Z);
-            return level.LengthSquared() < 1e-4f ? (Vector3?)null : Vector3.Normalize(level);
+            var distance = level.Length();
+            if (distance < 0.01f) return null;
+
+            var along = Vector3.Dot(level, screenRight);
+            bool toTheRight;
+            if (current != null && Math.Abs(along) < KeepSideWithin * distance)
+                toTheRight = Vector3.Dot(current.Value, screenRight) >= 0f;
+            else if (along == 0f)
+                return null;
+            else
+                toTheRight = along > 0f;
+
+            var side = toTheRight ? screenRight : -screenRight;
+            return atNearPlatform ? Lean(side, level / distance) : side;
+        }
+
+        private static Vector3 Lean(Vector3 side, Vector3 towards)
+        {
+            var across = towards - side * Vector3.Dot(towards, side);
+            if (across.LengthSquared() < 1e-6f) return side;
+            var angle = Math.Min(MathF.Acos(Math.Clamp(Vector3.Dot(side, towards), -1f, 1f)),
+                MaxTiltDegrees * MathF.PI / 180f);
+            return Vector3.Normalize(side * MathF.Cos(angle) + Vector3.Normalize(across) * MathF.Sin(angle));
         }
     }
 }

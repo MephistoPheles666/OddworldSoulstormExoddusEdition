@@ -138,3 +138,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Következtetés:** a maradék hiba a játék játékos-bemenet → irány megfeleltetése ezeken a sligeken (tükrözött), nem az elmozdulás. A játékos-slig célzása oldalsíkú, mélységi célzó animációja nincs.
 **A gépi slig eszközei (nyilvánosak, játékban nem próbáltuk megszállt sligen):** `ShootZAimLeftEnter/RightEnter`, `ShootZIdleEnter`, `ShootZFireExecute`, `AimAtPosition`, `LookAndAimAtPosition`, `RotateTowardsAimingDirection`, `ShootingSlig.AimAndShoot`.
 **Döntés szükséges:** a forgásra a negyedik javítás sem volt elég; további foltozás helyett szerkezeti váltás egyeztetése.
+
+## Gunner mód, 1. próba (`session-20261201-124257.log`)
+**Megrendelő:** a fordulás és a saját síkban lövés működik; S-sel a messzi slig rángatózik és nem tud lőni; a közelebbi kb. 30 fokig jól céloz (animációval), 90 foknál az is glitchel; célzás közben nem fordul át.
+**Napló:** jobb gombbal, kamera felé néző testtel a slig állapota folyamatosan `Aim`↔`Turn` között váltott (131 váltás 223 sorban). 0 funkcióhiba.
+**Ok:** a játék célzása a test irányához viszonyít; a mod S-módban a testet a célpont felé, akár egészen a kamera felé forgatta. A pontos belső mechanizmus (melyik ág vált `Turn`-be a letiltott irány-kérdés mellett) nincs teljesen feltárva.
+**Javítás:** a test legfeljebb 25 fokot dől a kamera felé (`Gunner.MaxTiltDegrees`), egyenesen lefelé célzásnál tartja az oldalát; a lövedék célpontja változatlanul a célkereszt. Játékban még nem ellenőrzött.
