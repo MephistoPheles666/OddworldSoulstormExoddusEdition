@@ -5,7 +5,7 @@ using NumericsVector = System.Numerics.Vector3;
 
 namespace ExoddusMod.Plugin.Features
 {
-    /// <summary>The characters and flying mines in the scene, as things the gunner's crosshair can be on.</summary>
+    /// <summary>The characters, flying mines and zapper orbs in the scene, as things the gunner's crosshair can be on.</summary>
     internal static class AimedTargets
     {
         private const float ListAge = 0.5f;          // seconds the list of who is in the scene is kept
@@ -30,6 +30,12 @@ namespace ExoddusMod.Plugin.Features
                 if (target.transform.IsChildOf(shooter.transform)) continue;
                 bodies.Add(BodyOf(target));
                 names.Add(target.gameObject.name);
+            }
+
+            foreach (var (orb, centre, radius) in ZapperOrbs.Standing())
+            {
+                bodies.Add(new AimBody(ToNumerics(centre), ToNumerics(centre), radius));
+                names.Add(orb.gameObject.name);
             }
 
             var perUnit = 2f * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad) / 1080f;

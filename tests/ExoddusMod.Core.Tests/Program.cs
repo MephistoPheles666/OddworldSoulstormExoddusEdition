@@ -651,5 +651,53 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(PromptWording.OneTap("Hold the lever. Press E to continue.") == "Hold the lever. Press E to continue.");
 }
 
+// OrbRules_TheOwnersNumbersOfThrownExplosives
+{
+    foreach (var (item, needed) in new[] { ("StunMine", 5), ("StunMinePlus", 2), ("Brewnade", 3), ("FizzyPop", 4),
+                 ("FizzyPow", 2), ("StickyFizzyPow", 2) })
+    {
+        Check(OrbRules.IsThrownExplosive(item), item);
+        var orb = new OrbDamage();
+        for (var i = 1; i < needed; i++) Check(!orb.Add(OrbRules.ShareOf(item)), $"{item} {i} of {needed} is not enough");
+        Check(orb.Add(OrbRules.ShareOf(item)), $"{item} number {needed} destroys it");
+        Check(!orb.Add(OrbRules.ShareOf(item)), "destroyed only once");
+    }
+    // everything else does it no harm; the two bottles still break on it
+    foreach (var item in new[] { "Rock", "BrewBottle", "WaterBottle", "Meat", "JawBreaker", "SmokeScreen", "Flare", "EmptyBottle" })
+        Check(!OrbRules.IsThrownExplosive(item) && OrbRules.ShareOf(item) == 0f, item);
+    Check(OrbRules.BreaksOnIt("BrewBottle") && OrbRules.BreaksOnIt("WaterBottle") && OrbRules.BreaksOnIt("StunMine"));
+    Check(!OrbRules.BreaksOnIt("Rock") && !OrbRules.BreaksOnIt("StickyFizzyPow"));   // bounces; sticks
+    Check(OrbRules.SetsItOnFire("Brewnade") && !OrbRules.SetsItOnFire("FizzyPop"));
+}
+// OrbRules_DifferentExplosivesAddUp_AndOneShotOrOtherBlastIsEnough
+{
+    var orb = new OrbDamage();
+    Check(!orb.Add(OrbRules.ShareOf("FizzyPow")));       // half
+    Check(!orb.Add(OrbRules.ShareOf("FizzyPop")));       // and a quarter
+    Check(orb.Add(OrbRules.ShareOf("Brewnade")));        // and a third: more than the whole
+    Check(new OrbDamage().Add(OrbRules.ShotShare));
+    Check(new OrbDamage().Add(OrbRules.BlastShare));
+}
+// OrbRules_ThreeSecondsOfFlameAllTogether
+{
+    var orb = new OrbDamage();
+    var flame = new FlameClock();
+    var destroyedAt = -1f;
+    var burned = 0f;
+    const float frame = 0.02f;
+    // 2 seconds of flames, a pause, then more; drops arrive every third frame while spraying
+    for (var i = 0; i < 400 && destroyedAt < 0f; i++)
+    {
+        var time = i * frame;
+        var spraying = time < 2f || time >= 4f;
+        if (spraying && i % 3 == 0) flame.DropArrived(time);
+        if (!flame.IsBurningAt(time)) continue;
+        burned += frame;
+        if (orb.Add(OrbRules.FlameShare(frame))) destroyedAt = time;
+    }
+    Check(destroyedAt > 4f, "not before the second spray");
+    Check(burned > 2.9f && burned < 3.1f, $"burned {burned}");
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

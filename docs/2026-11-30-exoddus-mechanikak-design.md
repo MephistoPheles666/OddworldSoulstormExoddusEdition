@@ -54,6 +54,7 @@ Az eredeti Oddysee és Exoddus néhány mechanikája hiányzik a Soulstormból, 
 - A robbanó dobott tárgyak a „Robbanás” sorba tartoznak.
 - Nem számít, ki lőtt: megszállt slig, másik slig eltévedt golyója vagy más fegyver ugyanúgy hat.
 - Egyetlen lövés vagy robbanás elég.
+- *(Módosítás, 2026-12-01, a megrendelő számai a zapper orbokra; a dobott robbanószerekre ez érvényes a fenti sor helyett)* StunMine 5, StunMinePlus 2, Brewnade 3 (az elsőtől percekig ég), FizzyPop 4, FizzyPow 2, StickyFizzyPow 2 (ráragad), lángszóró 3 mp. A nem robbanó tárgyak lepattannak; a brew és a water bottle széttörik, hatás nélkül.
 - Az elpusztult állapot a játék mentését követi: ha a checkpoint a pusztítás előtti, betöltéskor a tárgy újra ott van.
 - *(A tervíró döntése)* Minden orb, Greeter és akna elpusztítható. Ha ettől egy pálya elakadhat (forgatókönyvhöz kötött tárgy), vagy kiderül, hogy a `ProximitySuppressor` is orbnak látszik a játékban, egyeztetni kell.
 - *(A tervíró döntése)* Az első próba előtt biztonsági másolat készül a mentésekről. A moddal készült mentésnek a mod nélkül is betölthetőnek és játszhatónak kell lennie; az nem baj, ha az elpusztított tárgyak ilyenkor visszatérnek. Ha ez nem tartható, egyeztetni kell.

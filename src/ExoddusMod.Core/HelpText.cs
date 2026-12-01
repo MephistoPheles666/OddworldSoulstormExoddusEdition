@@ -35,7 +35,7 @@ namespace ExoddusMod.Core
         private const string TextColour = "#A8A8A8";
 
         public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status,
-            bool keys = false)
+            bool keys = false, bool orbs = false)
         {
             var lines = new List<HelpLine>();
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
@@ -48,6 +48,7 @@ namespace ExoddusMod.Core
             if (skip) lines.Add(new HelpLine("SPACE", "Skip cutscene or video (one tap)"));
             if (tap) lines.Add(new HelpLine("ONE TAP", "Tie, pickpocket, untie, heal, close help"));
             if (mines) lines.Add(new HelpLine("FLYING MINES", "Explode when hit by throws or shots"));
+            if (orbs) lines.Add(new HelpLine("ZAPPER ORBS", "Destroy with explosives, shots or flames"));
             if (auto)
             {
                 lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));

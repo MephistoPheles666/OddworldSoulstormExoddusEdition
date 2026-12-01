@@ -192,3 +192,18 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Körbe írt billentyűnév:** az ikonnak való, kb. egy betűnyi szövegdobozban a név betűnként tört (a képen látott "A" a SPACE betűje). Most egy sorban, a névhosszhoz kicsinyítve, zárójel nélkül.
 - **Ábra:** 20 hely körben, a kiosztás keresi a legjobbat; teszt öt billentyűkiosztáson: nincs kereszteződés, vonal nem fut át feliraton. Az alapkiosztásnál 2 vonal halad át másik használt gombon (TAB, SPACE). **Játékban nem igazolt.**
 - **Szint-infó:** a játék nem ad rá hivatkozást; a mod a helyük alapján ismeri fel a 4 feliratot, és 0,485 képernyőmagassággal feljebb teszi. Napló: `HELP level info`. **Játékban nem igazolt.**
+
+## 7. próba és javítások
+**Megrendelő:** mindhárom háttérslig tökéletes (a 90 fokos hiba lezárva); az ábra, az átkötés és a "Hold to continue" billentyűje jó. Hiba: a szint-infó továbbra is takarja a súgót. Kérés: reszponzív elrendezés; one-tap mellett "press to continue"; zapperek elpusztíthatósága a megadott számokkal.
+
+- **Menü, ok (napló):** a szint-infó feliratai nem a `MainMenuScreen` gyerekei (a korábbi mozgató 0-t talált). **Javítás:** a jelenet összes feliratából, a menüpontok alatti helyük alapján; minden méret a menüpontok mért helyéből adódik (`MenuLayout`). Ha a blokk nem található, a súgó alatta végződik. **Játékban nem igazolt.**
+- **Press to continue:** `PromptWording` — csak a continue/close/dismiss/tie/untie/pickpocket/heal/cure fordulatokban. **Nem igazolt.**
+
+### Zapper orbok (4. fázis, orb rész)
+- A játék sebzési útja: `ReceiveDamage` -> `TakeDamageEvent` -> kis várakozás -> `Explode(new ExplosiveParams(m_damage,false))`. A találatot a játék nem érzékeli. Az alap `Explosive.Explode` a kódja szerint nem tünteti el a tárgyat (következtetés a hívásaiból), ezért a mod elrejti (rendererek, colliderek), és a három észlelő + zap hívást letiltja rajta.
+- Számok (megrendelő): StunMine 5, StunMinePlus 2, Brewnade 3 (az első után 120 mp-ig ég), FizzyPop 4, FizzyPow 2, StickyFizzyPow 2, lángszóró összesen 3 mp. Az eredeti megállapodásból: 1 lövés vagy 1 egyéb robbanás (akna, hordó) elég. Különböző tárgyak aránya összeadódik (tervíró döntése).
+- A robbanószer akkor számít, amikor eltűnik (felrobbant). A tűz: a `BrewGrid.mBreakableFirePrefab` másolata (a kinézete és az esetleges hatása nem ismert).
+- A Greeterhez tartozó `ProximitySuppressor` (`greeterRef != null`) kimarad; a Greeterek még hátravannak.
+- Checkpoint: `StoreState` jegyzi meg, `RestoreState` állítja vissza. A játék újraindítása után az orb visszatér (a mod nem ír a mentésbe).
+- **Biztonsági ellenőrzés megfogta:** `Chantelle.OnBeforeSave` 2642 metódussal osztott üres kód — nem hookolható.
+- **Játékban semmi sem igazolt.** Napló: `ORB found / struck / harmed / destroyed / set alight`.

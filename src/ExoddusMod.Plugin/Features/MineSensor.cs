@@ -52,7 +52,7 @@ namespace ExoddusMod.Plugin.Features
                 string blocker = null;
                 foreach (var leg in Sweep.SightLegs(ToNumerics(from), closest, ToNumerics(centre)))
                 {
-                    blocker = Blocker(ToUnity(leg.From), ToUnity(leg.To), target.Mine, flyingObject);
+                    blocker = Blocker(ToUnity(leg.From), ToUnity(leg.To), target.Mine.transform, flyingObject);
                     if (blocker != null) break;
                 }
                 if (blocker != null)
@@ -68,7 +68,7 @@ namespace ExoddusMod.Plugin.Features
         }
 
         // Something solid between the flight and the mine means no hit. Characters (the shooter) do not count.
-        private static string Blocker(Vector3 from, Vector3 to, global::FlyingMine mine, Transform flyingObject)
+        internal static string Blocker(Vector3 from, Vector3 to, Transform target, Transform flyingObject)
         {
             var step = to - from;
             var length = step.magnitude;
@@ -79,7 +79,7 @@ namespace ExoddusMod.Plugin.Features
             for (var i = 0; i < found.Length; i++)
             {
                 var collider = found[i].collider;
-                if (collider.transform.IsChildOf(mine.transform)) continue;
+                if (collider.transform.IsChildOf(target)) continue;
                 if (flyingObject != null && collider.transform.IsChildOf(flyingObject)) continue;
                 if (collider.GetComponentInParent<global::Character>() != null) continue;
                 if (collider.GetComponentInParent<global::FlyingMine>() != null) continue;

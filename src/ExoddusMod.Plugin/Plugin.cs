@@ -71,11 +71,14 @@ namespace ExoddusMod.Plugin
 
             Feature(harmony, "ZapperProof", "With F7 invincibility on, zapper orbs and Greeters cannot harm you.",
                 ZapperProof.Install);
+            var orbs = Feature(harmony, "ZapperOrbsDestructible",
+                "Zapper orbs can be destroyed with thrown explosives, other blasts, bullets and the flamethrower.",
+                ZapperOrbs.Install);
             var keys = Feature(harmony, "KeyboardPrompts", "Tooltips show keyboard keys while you use the keyboard.",
                 KeyboardPromptIcons.Install);
 
             // The help lists only what is really running, with the state the switches are in now.
-            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys);
+            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs);
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 
