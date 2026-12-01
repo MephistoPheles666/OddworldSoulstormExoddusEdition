@@ -149,3 +149,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 **Megrendelő:** a célzás nagyjából pontos; előtéri célzásnál csak az egyik oldal (a képen zöld) célozható; azon túl rángatózás.
 **Ok (kódból igazolt):** a játék a célzást és a bemenet irányát a `Character.m_PathController.forward` jelzőhöz méri (`+0x248` → `+0x18`; `GetFlatDirection(allowForwardFlip)` csak `forward == false` esetén fordítja meg a pályairányt). A mod csak a testet forgatta, a jelzőt nem, ezért a játék a másik oldalon folyamatosan vissza akart fordulni. Ez a korábban látott „tükrözött irányítást” is megmagyarázhatja (következtetés). A 25 fokos dőléskorlát nem a gyökérokot kezelte.
 **Javítás:** a mod a testtel együtt a `forward` jelzőt is beállítja (`Gunner.FacesAlongPath`), már a slig `OddUpdate`-je előtt. Játékban még nem ellenőrzött.
+
+## Gunner mód, 3. próba (`session-20261201-163046.log`): lefelé célzás
+**Megrendelő:** S-sel lefelé / 90 fok körül továbbra is remeg, akad.
+**Napló:** a `forward` jelző beállt, de jobb gombbal a slig továbbra is `Aim`↔`Turn` között váltott.
+**Ok (a naplóból és a megrendelő korábbi képéből következtetve):** a mod az oldalt a célpont térbeli x-iránya alapján választotta, a játék a célzást a képernyőn méri. Ferde kamera és mélységkülönbség mellett egy sávban ellentétes oldalt látnak (a képen a zöld/piros határ a függőlegestől jobbra dőlt).
+**Javítás:** az oldalt a képernyő dönti el (`pointerAcross` = egér − slig a képernyőn; 0,8% holtsáv az oldal megtartására). Játékban még nem ellenőrzött. A játék pontos célzási viszonyítási pontja nincs visszafejtve.

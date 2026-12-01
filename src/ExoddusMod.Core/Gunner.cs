@@ -16,8 +16,9 @@ namespace ExoddusMod.Core
         /// </summary>
         public const float MaxTiltDegrees = 25f;
 
-        // A spot this close to straight ahead or behind (as a share of its level distance) says nothing about a side.
-        private const float KeepSideWithin = 0.15f;
+        /// <summary>A pointer this close to straight above or below the slig (share of the screen width) says nothing
+        /// about a side.</summary>
+        public const float KeepSideAcross = 0.008f;
 
         /// <summary>The level direction along the platform that is "right" for the player.</summary>
         public static Vector3 ScreenRight(Vector3 laneNormal, Vector3 cameraRight)
@@ -27,11 +28,14 @@ namespace ExoddusMod.Core
         }
 
         /// <summary>
-        /// The level direction to face, or null to leave it as it is. With a spot aimed at, the spot decides the
-        /// side, and at the near platform the body also leans towards it. Otherwise the left and right keys decide.
+        /// The level direction to face, or null to leave it as it is. While aiming, the side the pointer is on
+        /// decides (<paramref name="pointerAcross"/>: pointer minus slig on screen, as a share of the width) — the
+        /// same measure the game's aiming uses; where the spot lies in the world can say otherwise, because the
+        /// camera stands at an angle. At the near platform the body also leans towards the spot. Without a spot the
+        /// left and right keys decide.
         /// </summary>
         public static Vector3? Facing(Vector3 slig, Vector3? spot, bool atNearPlatform, Vector3 screenRight,
-            bool leftKey, bool rightKey, Vector3? current = null)
+            bool leftKey, bool rightKey, float pointerAcross = 0f, Vector3? current = null)
         {
             if (spot == null)
             {
@@ -39,22 +43,19 @@ namespace ExoddusMod.Core
                 return rightKey ? screenRight : -screenRight;
             }
 
+            bool toTheRight;
+            if (current != null && Math.Abs(pointerAcross) < KeepSideAcross)
+                toTheRight = Vector3.Dot(current.Value, screenRight) >= 0f;
+            else if (pointerAcross == 0f)
+                return null;
+            else
+                toTheRight = pointerAcross > 0f;
+
+            var side = toTheRight ? screenRight : -screenRight;
             var way = spot.Value - slig;
             var level = new Vector3(way.X, 0f, way.Z);
             var distance = level.Length();
-            if (distance < 0.01f) return null;
-
-            var along = Vector3.Dot(level, screenRight);
-            bool toTheRight;
-            if (current != null && Math.Abs(along) < KeepSideWithin * distance)
-                toTheRight = Vector3.Dot(current.Value, screenRight) >= 0f;
-            else if (along == 0f)
-                return null;
-            else
-                toTheRight = along > 0f;
-
-            var side = toTheRight ? screenRight : -screenRight;
-            return atNearPlatform ? Lean(side, level / distance) : side;
+            return atNearPlatform && distance >= 0.01f ? Lean(side, level / distance) : side;
         }
 
         /// <summary>

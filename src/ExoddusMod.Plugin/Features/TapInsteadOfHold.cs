@@ -32,7 +32,7 @@ namespace ExoddusMod.Plugin.Features
         {
             Guard.Run(Feature, () =>
             {
-                if ((int)__instance.activeHoldInteraction != 0) __instance.interactHoldTimer = LongerThanAnyHold;
+                if (Toggles.OneTap && (int)__instance.activeHoldInteraction != 0) __instance.interactHoldTimer = LongerThanAnyHold;
             });
         }
 
@@ -41,7 +41,7 @@ namespace ExoddusMod.Plugin.Features
         {
             Guard.Run(Feature, () =>
             {
-                if (Windows.ShouldComplete($"tutorial:{__instance.GetInstanceID()}", __instance.holdTimer > 0f, Time.frameCount))
+                if (Toggles.OneTap && Windows.ShouldComplete($"tutorial:{__instance.GetInstanceID()}", __instance.holdTimer > 0f, Time.frameCount))
                     __instance.holdTimer = LongerThanAnyHold;
             });
         }
@@ -50,7 +50,7 @@ namespace ExoddusMod.Plugin.Features
         {
             Guard.Run(Feature, () =>
             {
-                if (Windows.ShouldComplete($"prompt:{__instance.GetInstanceID()}", __instance.holdTimer > 0f, Time.frameCount))
+                if (Toggles.OneTap && Windows.ShouldComplete($"prompt:{__instance.GetInstanceID()}", __instance.holdTimer > 0f, Time.frameCount))
                     __instance.holdTimer = LongerThanAnyHold;
             });
         }

@@ -203,14 +203,36 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
 
 // HelpText_ListsEveryKeyAndOnlyTheFeaturesThatAreOn
 {
-    var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true);
-    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "RMB / S+RMB" }));
+    var on = new ModStatus(Speed: 1f, Invincible: false, OneTap: true, SkipAny: true, Hud: true);
+    var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true, on);
+    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F2", "F3", "F4", "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "RMB / S+RMB" }));
     Check(all.All(l => l.Text.Length > 0));
-    var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false);
-    Check(off.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10" }));
+    var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false, on);
+    Check(off.Select(l => l.Key).SequenceEqual(new[] { "F4", "F6", "F7", "F8 / F9", "F10" }));   // no switch for what is not installed
+
+    // the menus show the state of every switch
+    string TextOf(ModStatus status, string key) => HelpText.Lines(true, true, true, true, status).Single(l => l.Key == key).Text;
+    Check(TextOf(on, "F2").EndsWith(": ON") && TextOf(on, "F3").EndsWith(": ON") && TextOf(on, "F4").EndsWith(": ON"));
+    var changed = new ModStatus(5f, true, false, false, false);
+    Check(TextOf(changed, "F2").EndsWith(": OFF") && TextOf(changed, "F3").EndsWith(": OFF") && TextOf(changed, "F4").EndsWith(": OFF"));
+    Check(TextOf(changed, "F7").EndsWith(": ON") && TextOf(on, "F7").EndsWith(": OFF"));
+    Check(TextOf(changed, "F10").Contains("x5") && TextOf(on, "F10").Contains("x1"));
+
+    var (first, second) = HelpText.Columns(all);
+    Check(first.Count + second.Count == all.Count && first.Count - second.Count is 0 or 1);
+    Check(first.Concat(second).SequenceEqual(all));
+
     var rich = HelpText.Render("MOD", new[] { new HelpLine("F6", "Give items") });
     Check(rich.Contains("MOD") && rich.Contains(">F6<") && rich.Contains("Give items"));
     Check(rich.Split((char)10).Length == 2);                 // header line plus one entry
+}
+// HudText_ShowsOnlyWhatIsActive
+{
+    Check(HudText.Active(new ModStatus(1f, false, false, false, true)).Count == 0);
+    Check(HudText.Active(new ModStatus(5f, true, true, true, true))
+        .SequenceEqual(new[] { "SPEED x5", "INVINCIBLE", "ONE-TAP ACTIONS", "SKIP ANY CUTSCENE" }));
+    Check(HudText.Active(new ModStatus(1f, false, true, false, true)).SequenceEqual(new[] { "ONE-TAP ACTIONS" }));
+    Check(HudText.Active(new ModStatus(5f, true, true, true, Hud: false)).Count == 0);          // list switched off
 }
 
 // TargetChoice_NearestVisibleOnScreenWins
@@ -339,32 +361,43 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(Near(Gunner.Facing(slig, null, false, right, false, true), V(1, 0, 0)));
     Check(Gunner.Facing(slig, null, false, right, false, false) == null);
     Check(Gunner.Facing(slig, null, false, right, true, true) == null);
-    // aiming sideways: it faces the side of the spot, staying in its own lane; keys do not matter
-    Check(Near(Gunner.Facing(slig, V(2, 9, 38), false, right, false, true), V(-1, 0, 0)));
-    Check(Near(Gunner.Facing(slig, V(18, 1, 43), false, right, true, false), V(1, 0, 0)));
+    // aiming sideways: it faces the side the pointer is on, staying in its own lane; keys do not matter
+    Check(Near(Gunner.Facing(slig, V(2, 9, 38), false, right, false, true, pointerAcross: -0.2f), V(-1, 0, 0)));
+    Check(Near(Gunner.Facing(slig, V(18, 1, 43), false, right, true, false, pointerAcross: 0.2f), V(1, 0, 0)));
     // aiming at the near platform: it leans towards the spot, but never further than the game's aiming can take
     static float DegreesFrom(System.Numerics.Vector3? heading, System.Numerics.Vector3 side)
         => MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(heading!.Value, side), -1f, 1f)) * 180f / MathF.PI;
-    var steep = Gunner.Facing(slig, V(12, -9, 10), true, right, false, false);          // almost straight at the camera
+    var steep = Gunner.Facing(slig, V(12, -9, 10), true, right, false, false, 0.03f);   // almost straight at the camera
     Check(Math.Abs(DegreesFrom(steep, V(1, 0, 0)) - Gunner.MaxTiltDegrees) < 0.1f);
     Check(steep!.Value.Z < 0f && steep.Value.Y == 0f);                                   // leaning towards the spot, level
-    var gentle = Gunner.Facing(slig, V(110, 0, 22), true, right, false, false);          // about 10 degrees
+    var gentle = Gunner.Facing(slig, V(110, 0, 22), true, right, false, false, 0.4f);    // about 10 degrees
     Check(Math.Abs(DegreesFrom(gentle, V(1, 0, 0)) - 10.2f) < 0.3f);
-    var farLeft = Gunner.Facing(slig, V(-30, -9, 10), true, right, false, false);
+    var farLeft = Gunner.Facing(slig, V(-30, -9, 10), true, right, false, false, -0.3f);
     Check(DegreesFrom(farLeft, V(-1, 0, 0)) <= Gunner.MaxTiltDegrees + 0.1f);            // it does cross to the other side
+}
+// Gunner_TheSideIsDecidedOnTheScreenAsTheGameDecidesIt
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var right = V(1, 0, 0); var slig = V(10, 5, 40);
+    // Seen in play: the camera stands at an angle and the spot is much nearer than the slig, so a pointer left of
+    // the slig on screen can mean a spot that lies to its right in the world. The game goes by the screen.
+    var leftOnScreen = Gunner.Facing(slig, V(14, -9, 10), true, right, false, false, pointerAcross: -0.03f);
+    Check(leftOnScreen!.Value.X < 0f);
+    var rightOnScreen = Gunner.Facing(slig, V(6, -9, 10), true, right, false, false, pointerAcross: 0.03f);
+    Check(rightOnScreen!.Value.X > 0f);
 }
 // Gunner_StraightAheadItKeepsItsSideInsteadOfFlickering
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
-    var right = V(1, 0, 0); var slig = V(10, 5, 40);
+    var right = V(1, 0, 0); var slig = V(10, 5, 40); var spot = V(10, -9, 10);
     var facingLeft = V(-1, 0, 0); var facingRight = V(1, 0, 0);
-    foreach (var nudge in new[] { 9.5f, 10f, 10.5f })                                    // wobbling around straight ahead
+    foreach (var wobble in new[] { -Gunner.KeepSideAcross * 0.8f, 0f, Gunner.KeepSideAcross * 0.8f })
     {
-        Check(Gunner.Facing(slig, V(nudge, -9, 10), true, right, false, false, facingLeft)!.Value.X < 0f);
-        Check(Gunner.Facing(slig, V(nudge, -9, 10), true, right, false, false, facingRight)!.Value.X > 0f);
+        Check(Gunner.Facing(slig, spot, true, right, false, false, wobble, facingLeft)!.Value.X < 0f);
+        Check(Gunner.Facing(slig, spot, true, right, false, false, wobble, facingRight)!.Value.X > 0f);
     }
-    Check(Gunner.Facing(slig, V(25, -9, 10), true, right, false, false, facingLeft)!.Value.X > 0f);   // clearly right
-    Check(Gunner.Facing(slig, V(-5, -9, 10), true, right, false, false, facingRight)!.Value.X < 0f);  // clearly left
+    Check(Gunner.Facing(slig, spot, true, right, false, false, Gunner.KeepSideAcross * 2f, facingLeft)!.Value.X > 0f);
+    Check(Gunner.Facing(slig, spot, true, right, false, false, -Gunner.KeepSideAcross * 2f, facingRight)!.Value.X < 0f);
 }
 
 // Gunner_ASidewaysShotLeavesFromTheGunSoWhateverIsInTheWayIsHit

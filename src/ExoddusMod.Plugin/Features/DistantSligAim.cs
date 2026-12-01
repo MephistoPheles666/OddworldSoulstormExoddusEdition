@@ -63,6 +63,7 @@ namespace ExoddusMod.Plugin.Features
             var wanted = Gunner.Facing(ToNumerics(slig.transform.position), aim?.Spot, aim?.AtNearPlatform ?? false, right,
                 Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
                 Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow),
+                PointerAcross(camera, slig),
                 _facing == null ? (NumericsVector?)null : ToNumerics(_facing.Value));
             if (wanted != null) _facing = ToUnity(wanted.Value);
 
@@ -71,6 +72,14 @@ namespace ExoddusMod.Plugin.Features
             // Re-applied every frame: the game would otherwise turn it back to its own idea of the heading.
             slig.transform.rotation = Quaternion.LookRotation(_facing.Value, Vector3.up);
             AgreeOnFacing(slig, ToNumerics(_facing.Value));
+        }
+
+        // How far the pointer is to the right of the slig's middle on screen, as a share of the screen width.
+        private static float PointerAcross(Camera camera, global::PantsSlig slig)
+        {
+            var body = slig.GetComponent<CharacterController>();
+            var middle = body != null ? body.bounds.center : slig.transform.position + Vector3.up;
+            return (Input.mousePosition.x - camera.WorldToScreenPoint(middle).x) / Screen.width;
         }
 
         // The game aims (and reads the movement keys) by its stored "along the platform path or against it" flag,

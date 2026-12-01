@@ -149,3 +149,9 @@ Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe
 **Elv:** a játék célzó állapota, ravasza, fegyvere és kilépése marad; a két irány-kérdés (`InputInFacingDirection`, `InputInOppositeFacingDirection`) a tartott sligre `false`; a nézésirányt a mod állítja `LateUpdate`-ben (`Gunner.Facing`); minden célzott lövedék a célpontra megy (`DistantSligAim`); a test rögzítése marad.
 **Eltérés a javaslattól:** a gépi slig `ShootZ*` animációi ebben a változatban nincsenek bekötve; előbb azt próbáljuk ki, hogy a test célpont felé forgatása elég-e.
 **A próbának eldöntendő:** megmarad-e a mod által beállított nézésirány; tüzel-e a játék minden célirányba; működik-e a kilépés mindkét módja; látszik-e értelmes célzó mozdulat.
+
+## Kiegészítés: kapcsolók és cheat-kijelző (megrendelői kérés)
+- **F2** egylenyomásos műveletek be/ki; **F3** bármely átvezető átugrása be/ki; **F4** képernyős cheat-lista be/ki. Az állapot a `local.exoddusmod.cfg` `[Switches]` szakaszában megmarad. (A gombkiosztás a tervíró döntése.)
+- Játék közben a képernyő tetején kis sárga, fekete körvonalas sor a **bekapcsolt** elemekkel: `SPEED xN` (ha nem 1), `INVINCIBLE`, `ONE-TAP ACTIONS`, `SKIP ANY CUTSCENE` (`HudText`).
+- A főmenü (két oszlop) és a szünetmenü súgója minden gombot és a kapcsolók aktuális állapotát mutatja, élőben frissül.
+- Feliratok angolul, mint a súgó eddig.

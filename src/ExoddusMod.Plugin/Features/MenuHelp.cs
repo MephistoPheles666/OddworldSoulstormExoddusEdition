@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ExoddusMod.Core;
 using HarmonyLib;
@@ -7,26 +8,28 @@ using UnityEngine;
 namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
-    /// Shows the mod's controls on the main menu and the pause menu, in the menu's own font. The text is a child of
-    /// the game's screen, so it appears and disappears with it; it is hidden while a submenu (settings, credits,
-    /// controls) is open.
+    /// Shows the mod's controls and the state of its switches on the main menu and the pause menu, in the menu's own
+    /// font. The text is a child of the game's screen, so it appears and disappears with it; it is hidden while a
+    /// submenu (settings, credits, controls) is open.
     /// </summary>
     internal static class MenuHelp
     {
         private const string Feature = "MenuHelp";
         private const string ObjectName = "ExoddusModHelp";
 
-        // Where each panel goes, as fractions of the screen (left, bottom, right, top), in free space of that menu.
-        private static readonly Vector4 MainMenuArea = new Vector4(0.093f, 0.008f, 0.52f, 0.135f);
-        private static readonly Vector4 PauseMenuArea = new Vector4(0.036f, 0.07f, 0.268f, 0.44f);
+        // Where the panels go, as fractions of the screen (left, bottom, right, top), in free space of that menu.
+        // The main menu has only a low strip under its entries, so the list is split into two columns there.
+        private static readonly Vector4 MainMenuLeft = new Vector4(0.093f, 0.006f, 0.335f, 0.138f);
+        private static readonly Vector4 MainMenuRight = new Vector4(0.35f, 0.006f, 0.6f, 0.138f);
+        private static readonly Vector4 PauseMenuArea = new Vector4(0.036f, 0.05f, 0.268f, 0.45f);
 
-        private static readonly Dictionary<int, GameObject> Panels = new Dictionary<int, GameObject>();
-        private static string _text = "";
+        private static readonly Dictionary<string, TextMeshProUGUI> Panels = new Dictionary<string, TextMeshProUGUI>();
 
-        public static string Text
-        {
-            set => _text = value;
-        }
+        /// <summary>The list as it is right now; set by the plugin, which knows which features run.</summary>
+        public static Func<IReadOnlyList<HelpLine>> Lines;
+
+        /// <summary>The menu's font, once a menu has been shown.</summary>
+        public static TMP_FontAsset Font { get; private set; }
 
         public static void Install(Harmony harmony)
         {
@@ -39,30 +42,50 @@ namespace ExoddusMod.Plugin.Features
         private static void AfterMainMenu(global::Soulstorm.UI.MainMenuScreen __instance)
         {
             // State 0 is the list of main menu entries; anything else is a submenu.
-            Guard.Run(Feature, () => Show(__instance, MainMenuArea, (int)__instance.mCurrentState == 0));
+            Guard.Run(Feature, () =>
+            {
+                if (Lines == null) return;
+                var visible = (int)__instance.mCurrentState == 0;
+                var (first, second) = HelpText.Columns(Lines());
+                Show(__instance, "left", MainMenuLeft, HelpText.Render(HelpText.Title, first), visible);
+                Show(__instance, "right", MainMenuRight, HelpText.Render(" ", second), visible);
+            });
         }
 
         private static void AfterPauseMenu(global::PauseMenuScreen __instance)
         {
-            Guard.Run(Feature, () => Show(__instance, PauseMenuArea, (int)__instance.m_CurrentState == 0));
-        }
-
-        private static void Show(Component screen, Vector4 area, bool visible)
-        {
-            var id = screen.GetInstanceID();
-            if (!Panels.TryGetValue(id, out var panel) || panel == null)
+            Guard.Run(Feature, () =>
             {
-                panel = Create(screen, area);
-                if (panel == null) return;   // the menu's texts are not there yet: try again next frame
-                Panels[id] = panel;
-            }
-            if (panel.activeSelf != visible) panel.SetActive(visible);
+                if (Lines == null) return;
+                Show(__instance, "pause", PauseMenuArea, HelpText.Render(HelpText.Title, Lines()),
+                    (int)__instance.m_CurrentState == 0);
+            });
         }
 
-        private static GameObject Create(Component screen, Vector4 area)
+        private static void Show(Component screen, string which, Vector4 area, string content, bool visible)
         {
-            var model = screen.GetComponentInChildren<TextMeshProUGUI>();
+            var key = $"{screen.GetInstanceID()}:{which}";
+            if (!Panels.TryGetValue(key, out var text) || text == null)
+            {
+                text = Create(screen, area);
+                if (text == null) return;   // the menu's texts are not there yet: try again next frame
+                Panels[key] = text;
+            }
+            if (text.gameObject.activeSelf != visible) text.gameObject.SetActive(visible);
+            if (visible && text.text != content) text.text = content;   // the switches change while the menu is open
+        }
+
+        private static TextMeshProUGUI Create(Component screen, Vector4 area)
+        {
+            TextMeshProUGUI model = null;
+            foreach (var candidate in screen.GetComponentsInChildren<TextMeshProUGUI>())
+            {
+                if (candidate.gameObject.name == ObjectName) continue;   // not one of our own
+                model = candidate;
+                break;
+            }
             if (model == null || model.font == null) return null;
+            Font = model.font;
 
             var panel = new GameObject(ObjectName);
             panel.layer = screen.gameObject.layer;
@@ -83,10 +106,9 @@ namespace ExoddusMod.Plugin.Features
             text.enableAutoSizing = true;      // fits the free space at any resolution
             text.fontSizeMin = 8f;
             text.fontSizeMax = 26f;
-            text.text = _text;
 
             Probe.Note($"HELP shown on {screen.gameObject.name} with font {model.font.name}");
-            return panel;
+            return text;
         }
     }
 }

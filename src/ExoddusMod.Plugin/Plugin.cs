@@ -21,6 +21,7 @@ namespace ExoddusMod.Plugin
             var folder = Path.GetDirectoryName(typeof(ExoddusPlugin).Assembly.Location) ?? "";
             var session = OpenSessionLog(folder);
             Probe.Attach(Log, session);
+            Toggles.Bind(Config);
             InstallFeatures();
             InstallProbes(folder);
             InstallTestKeys();
@@ -47,6 +48,7 @@ namespace ExoddusMod.Plugin
             {
                 AddComponent<TestKeys>();
                 AddComponent<AimMarker>();
+                AddComponent<CheatHud>();
             }
             catch (Exception e)
             {
@@ -66,8 +68,8 @@ namespace ExoddusMod.Plugin
             var auto = Feature(harmony, "AutoPossession", "Chanting possesses the nearest slig visible on screen, on any platform.",
                 AutoPossession.Install);
 
-            // The help lists only what is really running.
-            MenuHelp.Text = HelpText.Render(HelpText.Title, HelpText.Lines(skip, tap, mines, auto));
+            // The help lists only what is really running, with the state the switches are in now.
+            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status());
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 

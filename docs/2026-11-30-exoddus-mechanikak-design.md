@@ -88,6 +88,8 @@ A megrendelő kérése és jóváhagyása alapján.
 
 Tesztgomb: **F10** — játéksebesség x1 → x2 → x5 → x10 → x1.
 
+Kapcsolók (megrendelői kérés): **F2** egylenyomásos műveletek, **F3** átvezetők átugrása, **F4** képernyős cheat-lista be/ki. A bekapcsolt elemeket játék közben a képernyő tetején kis sárga, fekete körvonalas szöveg mutatja; minden gomb és kapcsolóállapot a főmenüből és a szünetmenüből is látható.
+
 ## Nem cél és kerülendő
 - Más Exoddus-mechanika most nincs a tervben.
 - A mod ne írja át a játék fő fájljait.

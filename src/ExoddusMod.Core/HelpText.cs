@@ -5,6 +5,24 @@ namespace ExoddusMod.Core
 {
     public readonly record struct HelpLine(string Key, string Text);
 
+    /// <summary>The state of the mod's switches and cheats right now.</summary>
+    public readonly record struct ModStatus(float Speed, bool Invincible, bool OneTap, bool SkipAny, bool Hud);
+
+    /// <summary>What is switched on, for the short list at the top of the screen during play.</summary>
+    public static class HudText
+    {
+        public static IReadOnlyList<string> Active(ModStatus status)
+        {
+            var active = new List<string>();
+            if (!status.Hud) return active;
+            if (status.Speed != 1f) active.Add($"SPEED x{status.Speed}");
+            if (status.Invincible) active.Add("INVINCIBLE");
+            if (status.OneTap) active.Add("ONE-TAP ACTIONS");
+            if (status.SkipAny) active.Add("SKIP ANY CUTSCENE");
+            return active;
+        }
+    }
+
     /// <summary>The on-screen list of what the mod adds. Written in English, like the game's own menus.</summary>
     public static class HelpText
     {
@@ -15,15 +33,16 @@ namespace ExoddusMod.Core
         private const string KeyColour = "#F2C43C";
         private const string TextColour = "#A8A8A8";
 
-        public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto)
+        public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status)
         {
-            var lines = new List<HelpLine>
-            {
-                new HelpLine("F6", "Give all items (x10)"),
-                new HelpLine("F7", "Invincibility on / off"),
-                new HelpLine("F8 / F9", "Previous / next checkpoint"),
-                new HelpLine("F10", "Game speed x1 / x2 / x5 / x10"),
-            };
+            var lines = new List<HelpLine>();
+            if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
+            if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
+            lines.Add(new HelpLine("F4", $"Cheat list on screen: {OnOff(status.Hud)}"));
+            lines.Add(new HelpLine("F6", "Give all items (x10)"));
+            lines.Add(new HelpLine("F7", $"Invincibility: {OnOff(status.Invincible)}"));
+            lines.Add(new HelpLine("F8 / F9", "Previous / next checkpoint"));
+            lines.Add(new HelpLine("F10", $"Game speed: x{status.Speed} (x1/x2/x5/x10)"));
             if (skip) lines.Add(new HelpLine("SPACE", "Skip cutscene or video (one tap)"));
             if (tap) lines.Add(new HelpLine("ONE TAP", "Tie, pickpocket, untie, heal, close help"));
             if (mines) lines.Add(new HelpLine("FLYING MINES", "Explode when hit by throws or shots"));
@@ -35,6 +54,13 @@ namespace ExoddusMod.Core
             return lines;
         }
 
+        /// <summary>Two columns for the low, wide space on the main menu; the first takes the odd line.</summary>
+        public static (IReadOnlyList<HelpLine> First, IReadOnlyList<HelpLine> Second) Columns(IReadOnlyList<HelpLine> lines)
+        {
+            var half = (lines.Count + 1) / 2;
+            return (lines.Take(half).ToList(), lines.Skip(half).ToList());
+        }
+
         /// <summary>TextMeshPro rich text: the title, then one entry per line.</summary>
         public static string Render(string title, IEnumerable<HelpLine> lines)
         {
@@ -42,5 +68,7 @@ namespace ExoddusMod.Core
                 $"<color={KeyColour}>{line.Key}</color><indent=32%><color={TextColour}>{line.Text}</color></indent>"));
             return string.Join("\n", rows);
         }
+
+        private static string OnOff(bool value) => value ? "ON" : "OFF";
     }
 }

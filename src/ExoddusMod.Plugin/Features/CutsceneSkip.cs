@@ -27,6 +27,8 @@ namespace ExoddusMod.Plugin.Features
         {
             Guard.Run(Feature, () =>
             {
+                if (!Toggles.SkipAny) return;   // F3 off: the game decides what can be skipped
+
                 var scene = $"cutscene:{__instance.GetInstanceID()}";
                 if (!SkipRules.ShouldOpenCutscene(__instance.started, __instance.ending, __instance.skipped))
                 {
@@ -60,6 +62,8 @@ namespace ExoddusMod.Plugin.Features
         {
             Guard.Run(Feature, () =>
             {
+                if (!Toggles.SkipAny) return;
+
                 // One player object shows every movie: a movie ends when it stops playing.
                 if (!SkipRules.ShouldOpenMovie(__instance.mPrepared, __instance.mPlaying))
                 {
