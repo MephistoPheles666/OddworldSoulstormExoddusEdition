@@ -6,7 +6,7 @@ namespace ExoddusMod.Plugin
 {
     /// <summary>
     /// Development helpers that call the game's own cheat functions. They change gameplay and the save.
-    /// F6: all items. F7: invincibility on/off. F8 / F9: previous / next checkpoint. F10: game speed x1/x2/x5/x10.
+    /// F6: all items. F7: invincibility on/off, zapper orbs included. F8 / F9: previous / next checkpoint. F10: game speed x1/x2/x5/x10.
     /// F2 / F3 / F4 are the mod's own switches (one-tap actions, skip any cutscene, on-screen cheat list).
     /// </summary>
     public class TestKeys : MonoBehaviour
@@ -15,6 +15,9 @@ namespace ExoddusMod.Plugin
         private static readonly GameSpeed Speed = new GameSpeed();
 
         internal static float CurrentSpeed => Speed.Multiplier;
+
+        /// <summary>The player switched invincibility on with F7 (the game also switches it on by itself).</summary>
+        internal static bool InvincibleByKey { get; private set; }
 
         public TestKeys(IntPtr pointer) : base(pointer) { }
 
@@ -44,6 +47,7 @@ namespace ExoddusMod.Plugin
         private static void ToggleGodMode()
         {
             global::Cheats.GodMode = !global::Cheats.GodMode;
+            InvincibleByKey = global::Cheats.GodMode;
             Probe.Note($"TESTKEY invincibility is now {(global::Cheats.GodMode ? "ON" : "OFF")}");
         }
 

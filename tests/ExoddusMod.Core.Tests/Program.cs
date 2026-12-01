@@ -483,5 +483,74 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!HelpText.Lines(true, true, true, true, on).Any(l => l.Key == "PROMPTS"));
 }
 
+// KeyboardPrompts_GamespeakIsOnFixedNumberKeys
+{
+    static string Token(string name) => $"<sprite=\"InputButton\" name=\"{name}\">";
+    static string? Nothing(string category, string action) => "BAD_KEY";   // the game has no such bindings
+    Check(KeyboardPrompts.Replace(Token("DPad_Up") + " HELLO", false, Nothing).Text == "<b>[1]</b> HELLO");
+    Check(KeyboardPrompts.Replace(Token("DPad_Down"), false, Nothing).Text == "<b>[2]</b>");
+    Check(KeyboardPrompts.Replace(Token("DPad_Left"), false, Nothing).Text == "<b>[3]</b>");
+    Check(KeyboardPrompts.Replace(Token("DPad_Right"), false, Nothing).Text == "<b>[3]</b>");
+    // in a menu the arrows are the menu's own bindings
+    Check(KeyboardPrompts.Replace(Token("DPad_Up"), true, (c, a) => c == "Menu" ? "W" : null).Text == "<b>[W]</b>");
+    Check(KeyboardPrompts.KeysFor("LeftStick", false, (_, a) => a == "Move Up" ? "w" : a == "Move Down" ? "s" : null)
+        .SequenceEqual(new[] { "W", "S" }));
+    Check(KeyboardPrompts.KeysFor("DPad_Up", false, Nothing, slig: true).SequenceEqual(new[] { "1", "2", "3", "4" }));
+}
+// Controls_TheGamesDiagramTextSaysWhichButtonDoesWhat
+{
+    static string Token(string name) => $"<sprite=\"InputButton\" name=\"{name}\">";
+    var lines = ControlsText.Parse($"SNEAK {Token("L1")}<br>CHANT {Token("L2")}\n<br><b>{Token("R2")}</b>  THROW");
+    Check(lines.Count == 3);
+    Check(lines[0].Label == "SNEAK" && lines[0].Icons.SequenceEqual(new[] { "L1" }));
+    Check(lines[2].Label == "THROW" && lines[2].Icons.SequenceEqual(new[] { "R2" }));
+    Check(ControlsText.Parse("NO ICONS").Count == 0);
+}
+// KeyboardPicture_PointsAtTheKeyThatIsBoundNow
+{
+    Check(KeyboardPicture.Find("E") != null && KeyboardPicture.Find("LEFT SHIFT") != null);
+    foreach (var name in new[] { "SPACE", "LEFT CONTROL", "TAB", "RETURN", "BACKSPACE", "ESC", "CAPS LOCK", "LMB", "RMB",
+                 "MMB", "MOUSE", "UP ARROW", "1", "0", "RIGHT SHIFT", "LEFT ALT" })
+        Check(KeyboardPicture.Find(name) != null, name);
+    Check(KeyboardPicture.Find("KEYPAD 5") == null);
+    var e = KeyboardPicture.Find("E")!.Value; var b = KeyboardPicture.Find("B")!.Value;
+    var before = ControlsDrawing.Build(new[] { ("INTERACT", (IReadOnlyList<string>)new[] { "E" }) });
+    var after = ControlsDrawing.Build(new[] { ("INTERACT", (IReadOnlyList<string>)new[] { "B" }) });
+    Check(before.Callouts.Single().Target == (e.CentreX, e.CentreY) && before.Lit.Contains("E"));
+    Check(after.Callouts.Single().Target == (b.CentreX, b.CentreY) && after.Lit.Contains("B") && !after.Lit.Contains("E"));
+    Check(after.Callouts.Single().Text == "INTERACT  [B]");
+}
+// KeyboardPicture_OneNotePerKeyAndNoneOnTopOfAnother
+{
+    static (string, IReadOnlyList<string>) L(string label, params string[] keys) => (label, keys);
+    var drawing = ControlsDrawing.Build(new[]
+    {
+        L("MOVE", "W", "A", "S", "D"), L("HELLO", "1"), L("AGGRO", "3"), L("PASSIVE", "3"), L("WAIT", "2"),
+        L("INVENTORY", "Q"), L("INTERACT", "E"), L("CHANT", "F"), L("SWAP ITEM", "TAB"), L("THROW", "LMB"), L("AIM", "RMB"),
+        L("SNEAK", "LEFT CONTROL"), L("RUN", "LEFT SHIFT"), L("CROUCH", "X"), L("JUMP", "SPACE"), L("HONK", "KEYPAD 5"),
+    });
+    Check(drawing.Callouts.Any(c => c.Text == "AGGRO / PASSIVE  [3]"));
+    var move = drawing.Callouts.Single(c => c.Text.StartsWith("MOVE"));
+    var s = KeyboardPicture.Find("S")!.Value;
+    Check(move.Target == (s.CentreX, s.CentreY) && move.Text == "MOVE  [W/A/S/D]");
+    Check(new[] { "W", "A", "S", "D" }.All(drawing.Lit.Contains));
+    Check(drawing.OffThePicture.SequenceEqual(new[] { "HONK  [KEYPAD 5]" }));
+    // notes in the same row keep their distance and stay inside the drawing, above or below the keys
+    foreach (var row in drawing.Callouts.GroupBy(c => c.Note.Y))
+    {
+        var xs = row.Select(c => c.Note.X).OrderBy(x => x).ToList();
+        for (var i = 1; i < xs.Count; i++) Check(xs[i] - xs[i - 1] >= ControlsDrawing.NoteWidth - 0.01f);
+    }
+    Check(drawing.Callouts.All(c => c.Note.X >= ControlsDrawing.NoteWidth / 2 - 0.01f
+        && c.Note.X <= KeyboardPicture.Width - ControlsDrawing.NoteWidth / 2 + 0.01f
+        && (c.Note.Y < 0 || c.Note.Y > KeyboardPicture.Height)));
+}
+// Help_TheOutlineCopiesCarryNoColourOfTheirOwn
+{
+    var rendered = HelpText.Render("T", new[] { new HelpLine("F2", "text") });
+    Check(rendered.Contains("<color=") && !HelpText.Plain(rendered).Contains("color"));
+    Check(HelpText.Plain(rendered).Contains("<indent=32%>"));       // the layout stays the same
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

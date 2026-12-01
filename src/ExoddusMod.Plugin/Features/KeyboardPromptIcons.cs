@@ -15,6 +15,15 @@ namespace ExoddusMod.Plugin.Features
     {
         private const string Feature = "KeyboardPrompts";
 
+        // The tagged text as the game last handed it over, per on-screen text: once the keys are written in, the
+        // tags are gone, and the keyboard picture needs them to follow a rebinding.
+        private static readonly Dictionary<int, string> Originals = new Dictionary<int, string>();
+
+        internal static bool Installed { get; private set; }
+
+        internal static string OriginalOf(TMP_Text text)
+            => Originals.TryGetValue(text.GetInstanceID(), out var original) ? original : null;
+
         // Each binding and each unreadable icon is written to the log once.
         private static readonly HashSet<string> Noted = new HashSet<string>();
 
@@ -23,6 +32,21 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::PlatformSpriteSwapper), "SwapControls",
                     new[] { typeof(TMP_Text), typeof(bool), typeof(global::PlatformSpriteSwapper.PlatformSpriteSet) }),
                 prefix: new HarmonyMethod(typeof(KeyboardPromptIcons), nameof(BeforeSwap)));
+            harmony.Patch(AccessTools.Method(typeof(global::Soulstorm.UI.MainMenuScreen), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(KeyboardPromptIcons), nameof(AfterMainMenu)));
+            Installed = true;
+        }
+
+        // The icon beside the chosen main menu entry is a picture of its own, not part of any text.
+        private static void AfterMainMenu(global::Soulstorm.UI.MainMenuScreen __instance)
+        {
+            Guard.Run(Feature, () =>
+            {
+                var cursor = __instance.m_Cursor;
+                if (cursor == null) return;
+                foreach (var image in cursor.GetComponentsInChildren<UnityEngine.UI.Image>(true))
+                    KeyOverIcon.Show(image, "Face_Down", menu: true);
+            });
         }
 
         // Returns false (the game's icon swap is skipped) only when every icon in the text got its key.
@@ -31,9 +55,11 @@ namespace ExoddusMod.Plugin.Features
             var runTheGames = true;
             Guard.Run(Feature, () =>
             {
-                if (text == null || !global::OddInput.isUsingKeyboard) return;
+                if (text == null) return;
                 var original = text.text;
                 if (original == null || !KeyboardPrompts.HasIcons(original)) return;
+                Originals[text.GetInstanceID()] = original;
+                if (!global::OddInput.isUsingKeyboard) return;
 
                 var swapped = KeyboardPrompts.Replace(original, InMenu(text.transform), KeyFor);
                 if (swapped.Text != original) text.text = swapped.Text;
@@ -44,7 +70,7 @@ namespace ExoddusMod.Plugin.Features
             return runTheGames;
         }
 
-        private static string KeyFor(string category, string action)
+        internal static string KeyFor(string category, string action)
         {
             var key = global::OddInput.GetKeyboardButtonNameForAction(category, action);
             if (string.IsNullOrEmpty(key) || key == "BAD_KEY") key = MouseButtonFor(action) ?? key;
@@ -77,7 +103,7 @@ namespace ExoddusMod.Plugin.Features
 
         // The in-game help and the loading screen speak of what the character does; any other screen is a menu.
         // Walked by hand, because texts are often set while their screen is still inactive.
-        private static bool InMenu(Transform item)
+        internal static bool InMenu(Transform item)
         {
             for (var at = item; at != null; at = at.parent)
             {
@@ -92,7 +118,7 @@ namespace ExoddusMod.Plugin.Features
             return true;
         }
 
-        private static void NoteOnce(string line)
+        internal static void NoteOnce(string line)
         {
             if (Noted.Add(line)) Probe.Note(line);
         }

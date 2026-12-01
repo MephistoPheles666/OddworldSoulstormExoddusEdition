@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace ExoddusMod.Core
 {
@@ -41,7 +42,7 @@ namespace ExoddusMod.Core
             if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
             lines.Add(new HelpLine("F4", $"Show mod info: {OnOff(status.Hud)}"));
             lines.Add(new HelpLine("F6", "Give all items (x10)"));
-            lines.Add(new HelpLine("F7", $"Invincibility: {OnOff(status.Invincible)}"));
+            lines.Add(new HelpLine("F7", $"Invincible, zapper-proof: {OnOff(status.Invincible)}"));
             lines.Add(new HelpLine("F8 / F9", "Previous / next checkpoint"));
             lines.Add(new HelpLine("F10", $"Game speed: x{status.Speed} (x1/x2/x5/x10)"));
             if (skip) lines.Add(new HelpLine("SPACE", "Skip cutscene or video (one tap)"));
@@ -76,6 +77,9 @@ namespace ExoddusMod.Core
                 $"<color={KeyColour}>{line.Key}</color><indent=32%><color={TextColour}>{line.Text}</color></indent>"));
             return string.Join("\n", rows);
         }
+
+        /// <summary>The same text without its colours, for the black copies that outline it.</summary>
+        public static string Plain(string rendered) => Regex.Replace(rendered, "</?color[^>]*>", "");
 
         private static string OnOff(bool value) => value ? "ON" : "OFF";
     }

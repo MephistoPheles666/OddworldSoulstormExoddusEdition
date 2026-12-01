@@ -27,9 +27,22 @@ namespace ExoddusMod.Plugin.Features
         // its translation table, which throws for a new text that has not been given any content yet.
         private sealed class Panel
         {
-            public TextMeshProUGUI Text;
+            public readonly List<TextMeshProUGUI> Outline = new List<TextMeshProUGUI>();   // black, underneath
+            public readonly List<TextMeshProUGUI> Face = new List<TextMeshProUGUI>();      // coloured, on top
             public string Content;
+
+            public bool Alive => Face.Count > 0 && Face[0] != null;
         }
+
+        private const float OutlineWidth = 0.0017f;   // share of the screen height
+        private const float Thickening = 0.0006f;     // the face is drawn twice, this far apart
+
+        // Black copies shifted all around make the outline (TextMeshPro's own did not show with the game's font).
+        private static readonly Vector2[] Around =
+        {
+            new Vector2(-1f, 0f), new Vector2(1f, 0f), new Vector2(0f, -1f), new Vector2(0f, 1f),
+            new Vector2(-0.7f, -0.7f), new Vector2(0.7f, -0.7f), new Vector2(-0.7f, 0.7f), new Vector2(0.7f, 0.7f),
+        };
 
         private static readonly Dictionary<string, Panel> Panels = new Dictionary<string, Panel>();
 
@@ -73,22 +86,29 @@ namespace ExoddusMod.Plugin.Features
         private static void Show(Component screen, string which, Vector4 area, string content, bool visible)
         {
             var key = $"{screen.GetInstanceID()}:{which}";
-            if (!Panels.TryGetValue(key, out var panel) || panel.Text == null)
+            if (!Panels.TryGetValue(key, out var panel) || !panel.Alive)
             {
-                var text = Create(screen, area);
-                if (text == null) return;   // the menu's texts are not there yet: try again next frame
-                Panels[key] = panel = new Panel { Text = text };
+                panel = Build(screen, area);
+                if (panel == null) return;   // the menu's texts are not there yet: try again next frame
+                Panels[key] = panel;
             }
-            var item = panel.Text.gameObject;
-            if (item.activeSelf != visible) item.SetActive(visible);
+            foreach (var layer in panel.Outline) Toggle(layer, visible);
+            foreach (var layer in panel.Face) Toggle(layer, visible);
             if (visible && panel.Content != content)   // the switches change while the menu is open
             {
-                panel.Text.text = content;
+                var plain = HelpText.Plain(content);
+                foreach (var layer in panel.Outline) layer.text = plain;
+                foreach (var layer in panel.Face) layer.text = content;
                 panel.Content = content;
             }
         }
 
-        private static TextMeshProUGUI Create(Component screen, Vector4 area)
+        private static void Toggle(TextMeshProUGUI layer, bool visible)
+        {
+            if (layer.gameObject.activeSelf != visible) layer.gameObject.SetActive(visible);
+        }
+
+        private static Panel Build(Component screen, Vector4 area)
         {
             TextMeshProUGUI model = null;
             foreach (var candidate in screen.GetComponentsInChildren<TextMeshProUGUI>())
@@ -100,6 +120,23 @@ namespace ExoddusMod.Plugin.Features
             if (model == null || model.font == null) return null;
             Font = model.font;
 
+            var panel = new Panel();
+            var width = Mathf.Max(1.2f, Screen.height * OutlineWidth);
+            foreach (var direction in Around)
+            {
+                var copy = Create(screen, area, model, direction * width);
+                copy.color = Color.black;
+                panel.Outline.Add(copy);
+            }
+            panel.Face.Add(Create(screen, area, model, Vector2.zero));
+            panel.Face.Add(Create(screen, area, model, new Vector2(Mathf.Max(0.5f, Screen.height * Thickening), 0f)));
+
+            Probe.Note($"HELP shown on {screen.gameObject.name} with font {model.font.name}");
+            return panel;
+        }
+
+        private static TextMeshProUGUI Create(Component screen, Vector4 area, TextMeshProUGUI model, Vector2 shift)
+        {
             var panel = new GameObject(ObjectName);
             panel.layer = screen.gameObject.layer;
             var text = panel.AddComponent<TextMeshProUGUI>();
@@ -107,8 +144,8 @@ namespace ExoddusMod.Plugin.Features
             rect.SetParent(screen.transform, false);
             rect.anchorMin = new Vector2(area.x, area.y);
             rect.anchorMax = new Vector2(area.z, area.w);
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
+            rect.offsetMin = shift;
+            rect.offsetMax = shift;
 
             text.font = model.font;
             text.fontSharedMaterial = model.fontSharedMaterial;
@@ -119,8 +156,6 @@ namespace ExoddusMod.Plugin.Features
             text.enableAutoSizing = true;      // fits the free space at any resolution
             text.fontSizeMin = 8f;
             text.fontSizeMax = 26f;
-
-            Probe.Note($"HELP shown on {screen.gameObject.name} with font {model.font.name}");
             return text;
         }
     }

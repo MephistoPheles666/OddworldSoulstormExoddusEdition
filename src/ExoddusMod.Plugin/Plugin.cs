@@ -49,6 +49,7 @@ namespace ExoddusMod.Plugin
                 AddComponent<TestKeys>();
                 AddComponent<AimMarker>();
                 AddComponent<CheatHud>();
+                if (KeyboardPromptIcons.Installed) AddComponent<KeyboardPictures>();
             }
             catch (Exception e)
             {
@@ -68,6 +69,8 @@ namespace ExoddusMod.Plugin
             var auto = Feature(harmony, "AutoPossession", "Chanting possesses the nearest slig visible on screen, on any platform.",
                 AutoPossession.Install);
 
+            Feature(harmony, "ZapperProof", "With F7 invincibility on, zapper orbs and Greeters cannot harm you.",
+                ZapperProof.Install);
             var keys = Feature(harmony, "KeyboardPrompts", "Tooltips show keyboard keys while you use the keyboard.",
                 KeyboardPromptIcons.Install);
 

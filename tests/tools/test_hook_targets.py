@@ -20,10 +20,21 @@ class HookTargets(unittest.TestCase):
             'harmony.Patch(AccessTools.Method(typeof(global::Projectile),\n    "OddUpdate"));\n')
         self.assertEqual(load().collect(tmp), ["Greeter.ZapCharacter", "Movie.Update", "Projectile.OddUpdate"])
 
+    def test_a_hook_whose_target_cannot_be_read_stops_the_check(self):
+        tmp = pathlib.Path(tempfile.mkdtemp())
+        (tmp / "Features").mkdir()
+        (tmp / "probes.txt").write_text("")
+        (tmp / "Features" / "A.cs").write_text(
+            'foreach (var name in names) harmony.Patch(AccessTools.Method(typeof(global::Movie), name), p);')
+        with self.assertRaisesRegex(ValueError, "A.cs"):
+            load().collect(tmp)
+
     def test_the_real_sources_include_the_feature_hooks(self):
         targets = load().collect(TOOLS.parent / "src" / "ExoddusMod.Plugin")
         for name in ("CutsceneHandler.OddUpdate", "Movie.Update", "ThrowablePickup.OddFixedUpdate",
-                     "ThrowablePickup.HandleEnvironmentHitV2", "Projectile.OddUpdate"):
+                     "ThrowablePickup.HandleEnvironmentHitV2", "Projectile.OddUpdate",
+                     "ChantSuppressor.GetPossessionOrbInRange", "ChantSuppressor.GetCharacterChantingInRange",
+                     "ChantSuppressor.GetPossessedCharacterInRange", "Greeter.ZapCharacter"):
             self.assertIn(name, targets)
 
 
