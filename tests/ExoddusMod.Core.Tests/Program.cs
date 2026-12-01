@@ -516,8 +516,8 @@ Check(!ForegroundAim.Active(true, true, false));
     var e = KeyboardPicture.Find("E")!.Value; var b = KeyboardPicture.Find("B")!.Value;
     var before = ControlsDrawing.Build(new[] { ("INTERACT", (IReadOnlyList<string>)new[] { "E" }) });
     var after = ControlsDrawing.Build(new[] { ("INTERACT", (IReadOnlyList<string>)new[] { "B" }) });
-    Check(before.Callouts.Single().Target == (e.CentreX, e.CentreY) && before.Lit.Contains("E"));
-    Check(after.Callouts.Single().Target == (b.CentreX, b.CentreY) && after.Lit.Contains("B") && !after.Lit.Contains("E"));
+    Check(before.Callouts.Single().Key == e.Id && before.Lit.Contains("E"));
+    Check(after.Callouts.Single().Key == b.Id && after.Lit.Contains("B") && !after.Lit.Contains("E"));
     Check(after.Callouts.Single().Text == "INTERACT  [B]");
 }
 // KeyboardPicture_OneNotePerKeyAndNoneOnTopOfAnother
@@ -532,24 +532,91 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(drawing.Callouts.Any(c => c.Text == "AGGRO / PASSIVE  [3]"));
     var move = drawing.Callouts.Single(c => c.Text.StartsWith("MOVE"));
     var s = KeyboardPicture.Find("S")!.Value;
-    Check(move.Target == (s.CentreX, s.CentreY) && move.Text == "MOVE  [W/A/S/D]");
+    Check(move.Key == s.Id && move.Text == "MOVE  [W/A/S/D]");
     Check(new[] { "W", "A", "S", "D" }.All(drawing.Lit.Contains));
     Check(drawing.OffThePicture.SequenceEqual(new[] { "HONK  [KEYPAD 5]" }));
-    // notes in the same row keep their distance and stay inside the drawing, above or below the keys
-    foreach (var row in drawing.Callouts.GroupBy(c => c.Note.Y))
-    {
-        var xs = row.Select(c => c.Note.X).OrderBy(x => x).ToList();
-        for (var i = 1; i < xs.Count; i++) Check(xs[i] - xs[i - 1] >= ControlsDrawing.NoteWidth - 0.01f);
-    }
-    Check(drawing.Callouts.All(c => c.Note.X >= ControlsDrawing.NoteWidth / 2 - 0.01f
-        && c.Note.X <= KeyboardPicture.Width - ControlsDrawing.NoteWidth / 2 + 0.01f
-        && (c.Note.Y < 0 || c.Note.Y > KeyboardPicture.Height)));
 }
 // Help_TheOutlineCopiesCarryNoColourOfTheirOwn
 {
     var rendered = HelpText.Render("T", new[] { new HelpLine("F2", "text") });
     Check(rendered.Contains("<color=") && !HelpText.Plain(rendered).Contains("color"));
     Check(HelpText.Plain(rendered).Contains("<indent=32%>"));       // the layout stays the same
+}
+
+// KeyboardPicture_NoLineCrossesAnotherOrRunsOverANote_HoweverTheKeysAreBound
+{
+    static (string, IReadOnlyList<string>) L(string label, params string[] keys) => (label, keys);
+    (string, IReadOnlyList<string>)[] Abe(string interact, string chant, string jump, string crouch, string run) => new[]
+    {
+        L("MOVE", "W", "A", "S", "D"), L("HELLO", "1"), L("AGGRO", "3"), L("PASSIVE", "3"), L("WAIT", "2"),
+        L("INVENTORY", "Q"), L("INTERACT", interact), L("CHANT", chant), L("SWAP ITEM", "TAB"), L("THROW", "LMB"),
+        L("AIM", "RMB"), L("SNEAK", "LEFT CONTROL"), L("RUN", run), L("CROUCH", crouch), L("JUMP", jump),
+    };
+    var variants = new[]
+    {
+        Abe("E", "F", "SPACE", "X", "LEFT SHIFT"),        // the game's own bindings
+        Abe("B", "F", "SPACE", "X", "LEFT SHIFT"),
+        Abe("E", "B", "SPACE", "C", "LEFT SHIFT"),
+        Abe("P", "L", "M", "N", "RIGHT SHIFT"),           // everything over on the right
+        Abe("R", "T", "Y", "G", "H"),                     // everything crowded in the middle
+    };
+    foreach (var actions in variants)
+    {
+        var drawing = ControlsDrawing.Build(actions);
+        var calls = drawing.Callouts;
+        var name = actions[6].Item2[0] + actions[7].Item2[0];
+        Check(drawing.OffThePicture.Count == 0, name);
+        for (var i = 0; i < calls.Count; i++)
+        {
+            var a = calls[i];
+            // each line ends on its own key, short of the middle of the key where the letter is
+            var cap = KeyboardPicture.Caps.Single(c => c.Id == a.Key);
+            Check(a.End.X > cap.X && a.End.X < cap.X + cap.Width && a.End.Y > cap.Y && a.End.Y < cap.Y + cap.Height,
+                name + " ends on " + a.Key);
+            for (var j = 0; j < calls.Count; j++)
+            {
+                if (i == j) continue;
+                var b = calls[j];
+                Check(!Segments.Cross(a.Start, a.End, b.Start, b.End), $"{name}: {a.Text} crosses {b.Text}");
+                Check(!Segments.EntersBox(a.Start, a.End, b.Note, ControlsDrawing.NoteWidth, ControlsDrawing.NoteHeight),
+                    $"{name}: line of {a.Text} runs over {b.Text}");
+                Check(Math.Abs(a.Note.X - b.Note.X) >= ControlsDrawing.NoteWidth - 0.01f
+                    || Math.Abs(a.Note.Y - b.Note.Y) >= ControlsDrawing.NoteHeight - 0.01f, $"{name}: {a.Text} on {b.Text}");
+            }
+            Check(a.Note.X - ControlsDrawing.NoteWidth / 2 >= ControlsDrawing.Left - 0.01f
+                && a.Note.X + ControlsDrawing.NoteWidth / 2 <= ControlsDrawing.Right + 0.01f, name + " inside");
+        }
+    }
+    var usual = ControlsDrawing.Build(variants[0]);
+    Check(usual.Callouts.Any(c => c.Text == "SNEAK  [CTRL]") && usual.Callouts.Any(c => c.Text == "RUN  [SHIFT]"));
+}
+// Gunner_TheGamesSideTestNeverAsksAnAimingDistantSligToTurn
+{
+    // the game turns an aiming slig when  aim.x * (facingRight ? 1 : -1) < 0
+    foreach (var facingRight in new[] { true, false })
+        foreach (var x in new[] { -1f, -0.02f, 0f, 0.02f, 1f })
+        {
+            var given = Gunner.AimAcrossThatKeepsFacing(x, facingRight);
+            Check(!(given * (facingRight ? 1f : -1f) < 0f));
+            Check(Math.Abs(given) == Math.Abs(x));      // only the side is changed, not how far
+        }
+}
+// KeyboardPrompts_AnIconStandingAloneInARingGetsAShortNameThatFits
+{
+    static string Token(string name) => $"<sprite=\"InputButton\" name=\"{name}\">";
+    Check(KeyboardPrompts.StandsAlone(Token("Face_Down")) && KeyboardPrompts.StandsAlone("<b> " + Token("Face_Left") + " </b>"));
+    Check(!KeyboardPrompts.StandsAlone(Token("Face_Down") + " SELECT") && !KeyboardPrompts.StandsAlone("SELECT"));
+    Check(KeyboardPrompts.Short("LEFT SHIFT") == "SHIFT" && KeyboardPrompts.Short("LEFT CONTROL") == "CTRL");
+    Check(KeyboardPrompts.Short("RETURN") == "ENTER" && KeyboardPrompts.Short("E") == "E");
+    Check(KeyboardPrompts.RingScale(1) == 0.85f);
+    Check(KeyboardPrompts.RingScale(5) * 5 <= 2f && KeyboardPrompts.RingScale(5) >= 0.3f);
+}
+// MainMenu_TheLevelInfoUnderTheEntriesMovesUpClearOfTheHelp
+{
+    Check(MenuLayout.IsLevelInfo(0.124f, 0.180f) && MenuLayout.IsLevelInfo(0.194f, 0.153f));   // as on the owner's screen
+    Check(!MenuLayout.IsLevelInfo(0.125f, 0.292f));   // QUIT
+    Check(!MenuLayout.IsLevelInfo(0.93f, 0.04f));     // the footer
+    Check(0.180f + MenuLayout.LevelInfoLift < 0.72f && 0.153f + MenuLayout.LevelInfoLift > 0.58f);   // title .. entries
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");

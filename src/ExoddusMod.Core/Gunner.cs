@@ -20,6 +20,15 @@ namespace ExoddusMod.Core
         /// about a side.</summary>
         public const float KeepSideAcross = 0.008f;
 
+        /// <summary>
+        /// While aiming, the game sends a slig into a turn the moment the sideways part of its aim points to the other
+        /// side than the one it faces, with no margin: aiming near straight down it can flip between turning and
+        /// aiming for good. The side of the gunner is decided by the mod, so the game's test is given the same sideways
+        /// part on the facing side.
+        /// </summary>
+        public static float AimAcrossThatKeepsFacing(float aimAcross, bool facingRight)
+            => facingRight ? Math.Abs(aimAcross) : -Math.Abs(aimAcross);
+
         /// <summary>The level direction along the platform that is "right" for the player.</summary>
         public static Vector3 ScreenRight(Vector3 laneNormal, Vector3 cameraRight)
         {

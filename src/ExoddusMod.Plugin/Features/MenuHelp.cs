@@ -15,7 +15,7 @@ namespace ExoddusMod.Plugin.Features
     internal static class MenuHelp
     {
         private const string Feature = "MenuHelp";
-        private const string ObjectName = "ExoddusModHelp";
+        internal const string ObjectName = "ExoddusModHelp";
 
         // Where the panels go, as fractions of the screen (left, bottom, right, top), in free space of that menu.
         // The main menu has only a low strip under its entries, so the list is split into two columns there.
@@ -65,6 +65,7 @@ namespace ExoddusMod.Plugin.Features
             // State 0 is the list of main menu entries; anything else is a submenu.
             Guard.Run(Feature, () =>
             {
+                if ((int)__instance.mCurrentState == 0) LevelInfoMover.Keep(__instance);
                 if (Lines == null) return;
                 var visible = HelpText.ShownInMenu((int)__instance.mCurrentState == 0, Toggles.Status());
                 var (first, second) = HelpText.Columns(Lines());

@@ -38,6 +38,9 @@ namespace ExoddusMod.Plugin.Features
             // The overload taking the slig is the outer one: it has set speed and spread by the time it returns.
             harmony.Patch(AccessTools.Method(typeof(global::Projectile), "Shoot", new[] { typeof(global::ShootingSlig) }),
                 postfix: new HarmonyMethod(typeof(DistantSligAim), nameof(AfterSligBullet)));
+            harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "PlayerAimMoveExecute"),
+                prefix: new HarmonyMethod(typeof(DistantSligAim), nameof(BeforeAimStep)),
+                postfix: new HarmonyMethod(typeof(DistantSligAim), nameof(AfterAimStep)));
         }
 
         /// <summary>Is the player aiming with this distant slig right now?</summary>
@@ -93,6 +96,36 @@ namespace ExoddusMod.Plugin.Features
             path.forward = along;
             if (Notes.ShouldLog("facing", Time.realtimeSinceStartup, out _))
                 Probe.Note($"GUNNER facing flag set to forward={along} (state={slig.State})");
+        }
+
+        // The aiming step reads the sideways part of the aim input and turns the slig if it points to the other
+        // side than the one the slig faces. For the held gunner it is given that part on the facing side, for the
+        // length of the step only; the mod turns the gunner itself.
+        private static void BeforeAimStep(global::PantsSlig __instance, out Vector2? __state)
+        {
+            Vector2? saved = null;
+            Guard.Run(Feature, () =>
+            {
+                if (!DistantSlig.IsHeld(__instance) || !__instance.IsPossessed) return;
+                var aim = global::OddInput.Cached.Slig.Aim;
+                var across = Gunner.AimAcrossThatKeepsFacing(aim.x, __instance.m_bFacingRight);
+                if (across == aim.x) return;
+                saved = aim;
+                global::OddInput.Cached.Slig.Aim = new Vector2(across, aim.y);
+                if (Notes.ShouldLog("turn", Time.realtimeSinceStartup, out _))
+                    Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                        "GUNNER held back a turn: aim=({0:F2},{1:F2}) facingRight={2}", aim.x, aim.y,
+                        __instance.m_bFacingRight));
+            });
+            __state = saved;
+        }
+
+        private static void AfterAimStep(Vector2? __state)
+        {
+            Guard.Run(Feature, () =>
+            {
+                if (__state != null) global::OddInput.Cached.Slig.Aim = __state.Value;
+            });
         }
 
         private static void AfterSligBullet(global::Projectile __instance, global::ShootingSlig slig)

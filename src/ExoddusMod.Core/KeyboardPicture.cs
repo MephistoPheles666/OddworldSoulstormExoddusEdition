@@ -75,29 +75,104 @@ namespace ExoddusMod.Core
         }
     }
 
-    /// <summary>A note beside the picture: its words, where it stands, and the key its line points at.</summary>
-    public readonly record struct Callout(string Text, (float X, float Y) Note, (float X, float Y) Target);
+    /// <summary>
+    /// A note around the picture: its words, the key it is about, where it stands, and its line from the note's
+    /// edge to a point on the key.
+    /// </summary>
+    public readonly record struct Callout(string Text, string Key, (float X, float Y) Note, (float X, float Y) Start,
+        (float X, float Y) End);
 
     public sealed record Drawing(IReadOnlyList<Callout> Callouts, IReadOnlyCollection<string> Lit,
         IReadOnlyList<string> OffThePicture);
 
-    /// <summary>Which keys light up and where each note goes, for the bindings as they are now.</summary>
+    /// <summary>Straight line pieces in the drawing's units.</summary>
+    public static class Segments
+    {
+        public static bool Cross((float X, float Y) a, (float X, float Y) b, (float X, float Y) c, (float X, float Y) d)
+        {
+            static float Side((float X, float Y) p, (float X, float Y) q, (float X, float Y) r)
+                => (q.X - p.X) * (r.Y - p.Y) - (q.Y - p.Y) * (r.X - p.X);
+            return Side(a, b, c) * Side(a, b, d) < 0f && Side(c, d, a) * Side(c, d, b) < 0f;
+        }
+
+        /// <summary>The share of the way from a to b at which the line first enters the box; null if it never does.</summary>
+        public static float? Enters((float X, float Y) a, (float X, float Y) b, float left, float top, float right,
+            float bottom)
+        {
+            var from = 0f;
+            var to = 1f;
+            bool Narrow(float start, float step, float low, float high)
+            {
+                if (Math.Abs(step) < 1e-6f) return start > low && start < high;
+                var first = (low - start) / step;
+                var last = (high - start) / step;
+                from = Math.Max(from, Math.Min(first, last));
+                to = Math.Min(to, Math.Max(first, last));
+                return from < to;
+            }
+            return Narrow(a.X, b.X - a.X, left, right) && Narrow(a.Y, b.Y - a.Y, top, bottom) ? from : (float?)null;
+        }
+
+        public static bool EntersBox((float X, float Y) a, (float X, float Y) b, (float X, float Y) centre, float width,
+            float height)
+            => Enters(a, b, centre.X - width / 2f, centre.Y - height / 2f, centre.X + width / 2f,
+                centre.Y + height / 2f) != null;
+    }
+
+    /// <summary>
+    /// Which keys light up and where each note goes, for the bindings as they are now. The notes stand all around
+    /// the picture, and which note takes which place is chosen so that no two lines cross.
+    /// </summary>
     public static class ControlsDrawing
     {
         public const float NoteWidth = 3.6f;
-        private const float NoteGap = 1.1f;      // between the keys and the first row of notes
-        private const float RowStep = 0.85f;     // between rows of notes
+        public const float NoteHeight = 0.7f;
+        public const float Left = -4.2f;                              // the outer edges of the notes
+        public const float Right = KeyboardPicture.Width + 4.2f;
+        private const float EndInset = 0.14f;                         // how far into the key a line reaches
+        private const int Attempts = 14;
+
+        private enum Side { Top, Bottom, Left, Right }
+
+        private readonly record struct Place(Side Side, float X, float Y)
+        {
+            public (float X, float Y) Edge => Side switch
+            {
+                Side.Top => (X, Y + NoteHeight / 2f),
+                Side.Bottom => (X, Y - NoteHeight / 2f),
+                Side.Left => (X + NoteWidth / 2f, Y),
+                _ => (X - NoteWidth / 2f, Y),
+            };
+        }
+
+        private static readonly Place[] Places = AllPlaces();
+
+        private static Place[] AllPlaces()
+        {
+            var places = new List<Place>();
+            foreach (var x in new[] { 1.7f, 5.7f, 9.75f, 13.8f, 17.8f })
+            {
+                places.Add(new Place(Side.Top, x, -1.5f));
+                places.Add(new Place(Side.Bottom, x, KeyboardPicture.Height + 1.5f));
+            }
+            foreach (var y in new[] { 0f, 1.25f, 2.5f, 3.75f, 5f })
+            {
+                places.Add(new Place(Side.Left, ControlsDrawing.Left + NoteWidth / 2f, y));
+                places.Add(new Place(Side.Right, ControlsDrawing.Right - NoteWidth / 2f, y));
+            }
+            return places.ToArray();
+        }
 
         public static Drawing Build(IEnumerable<(string Label, IReadOnlyList<string> Keys)> actions)
         {
             var lit = new HashSet<string>();
             var off = new List<string>();
-            var notes = new Dictionary<string, (Cap Cap, List<string> Labels, string Keys)>();
+            var notes = new List<(Cap Cap, List<string> Labels, string Keys)>();
 
             foreach (var (label, keys) in actions)
             {
                 if (keys.Count == 0) continue;
-                var written = string.Join("/", keys);
+                var written = string.Join("/", keys.Select(KeyboardPrompts.Short));
                 var caps = keys.Select(KeyboardPicture.Find).Where(cap => cap != null).Select(cap => cap!.Value).ToList();
                 if (caps.Count == 0)
                 {
@@ -107,41 +182,124 @@ namespace ExoddusMod.Core
                 foreach (var cap in caps) lit.Add(cap.Id);
 
                 // Walking with four keys gets one line, to the one in the middle.
-                var target = caps.Any(cap => cap.Id == "S") && caps.Count > 1 ? caps.First(cap => cap.Id == "S") : caps[0];
-                if (notes.TryGetValue(target.Id, out var note)) note.Labels.Add(label);
-                else notes[target.Id] = (target, new List<string> { label }, written);
+                var target = caps.Count > 1 && caps.Any(cap => cap.Id == "S") ? caps.First(cap => cap.Id == "S") : caps[0];
+                var at = notes.FindIndex(note => note.Cap.Id == target.Id);
+                if (at >= 0) notes[at].Labels.Add(label);
+                else notes.Add((target, new List<string> { label }, written));
             }
 
-            var callouts = new List<Callout>();
-            var upper = notes.Values.Where(note => note.Cap.CentreY < 2.9f).ToList();
-            var lower = notes.Values.Where(note => note.Cap.CentreY >= 2.9f).ToList();
-            Place(upper, -NoteGap, -RowStep, callouts);
-            Place(lower, KeyboardPicture.Height + NoteGap, RowStep, callouts);
+            // Only as many notes as there are places can be drawn; the rest are listed.
+            while (notes.Count > Places.Length)
+            {
+                var last = notes[notes.Count - 1];
+                off.Add($"{string.Join(" / ", last.Labels)}  [{last.Keys}]");
+                notes.RemoveAt(notes.Count - 1);
+            }
+
+            var chosen = Arrange(notes.Select(note => note.Cap).ToList(), lit);
+            var callouts = notes.Select((note, i) =>
+            {
+                var place = Places[chosen[i]];
+                return new Callout($"{string.Join(" / ", note.Labels)}  [{note.Keys}]", note.Cap.Id, (place.X, place.Y),
+                    place.Edge, EndOn(note.Cap, place.Edge));
+            }).ToList();
             return new Drawing(callouts, lit, off);
         }
 
-        // Left to right in the order of the keys, spread over as many rows as it takes to keep them apart.
-        private static void Place(List<(Cap Cap, List<string> Labels, string Keys)> notes, float firstRow, float step,
-            List<Callout> into)
+        // The line heads for the middle of the key and stops just inside it, clear of its letter.
+        private static (float X, float Y) EndOn(Cap cap, (float X, float Y) from)
         {
-            if (notes.Count == 0) return;
-            var ordered = notes.OrderBy(note => note.Cap.CentreX).ThenBy(note => note.Cap.CentreY).ToList();
-            var perRow = (int)(KeyboardPicture.Width / NoteWidth);
-            var rows = (ordered.Count + perRow - 1) / perRow;
-            var span = KeyboardPicture.Width - NoteWidth;
-            // Neighbours alternate between the rows, so each row's notes stand far apart.
-            for (var row = 0; row < rows; row++)
+            var to = (X: cap.CentreX, Y: cap.CentreY);
+            var share = Segments.Enters(from, to, cap.X + EndInset, cap.Y + EndInset, cap.X + cap.Width - EndInset,
+                cap.Y + cap.Height - EndInset) ?? 1f;
+            return (from.X + (to.X - from.X) * share, from.Y + (to.Y - from.Y) * share);
+        }
+
+        // Which place each note gets: swaps and moves for as long as they make the picture better, from several
+        // starting points. The same bindings always give the same picture.
+        private static int[] Arrange(List<Cap> caps, HashSet<string> lit)
+        {
+            var count = caps.Count;
+            var cost = new float[count, Places.Length];      // of one line by itself
+            var ends = new (float X, float Y)[count, Places.Length];
+            var litCaps = KeyboardPicture.Caps.Where(cap => lit.Contains(cap.Id)).ToList();
+            for (var i = 0; i < count; i++)
+            for (var p = 0; p < Places.Length; p++)
             {
-                var inRow = ordered.Where((_, i) => i % rows == row).ToList();
-                var spacing = inRow.Count > 1 ? span / (inRow.Count - 1) : 0f;
-                for (var i = 0; i < inRow.Count; i++)
-                {
-                    var x = inRow.Count > 1 ? NoteWidth / 2f + spacing * i : KeyboardPicture.Width / 2f;
-                    var note = inRow[i];
-                    into.Add(new Callout($"{string.Join(" / ", note.Labels)}  [{note.Keys}]",
-                        (x, firstRow + step * row), (note.Cap.CentreX, note.Cap.CentreY)));
-                }
+                var from = Places[p].Edge;
+                var end = ends[i, p] = EndOn(caps[i], from);
+                var length = MathF.Sqrt((end.X - from.X) * (end.X - from.X) + (end.Y - from.Y) * (end.Y - from.Y));
+                var own = caps[i].Id;
+                var over = litCaps.Count(other => other.Id != own && Segments.Enters(from, end, other.X, other.Y,
+                    other.X + other.Width, other.Y + other.Height) != null);
+                cost[i, p] = length + over * 5f;
             }
+
+            float Clash(int i, int p, int j, int q)
+            {
+                var a = Places[p];
+                var b = Places[q];
+                var bad = 0f;
+                if (Segments.Cross(a.Edge, ends[i, p], b.Edge, ends[j, q])) bad += 1000f;
+                if (Segments.EntersBox(a.Edge, ends[i, p], (b.X, b.Y), NoteWidth, NoteHeight)) bad += 1000f;
+                if (Segments.EntersBox(b.Edge, ends[j, q], (a.X, a.Y), NoteWidth, NoteHeight)) bad += 1000f;
+                return bad;
+            }
+
+            // The first `count` entries of `slots` are the places of the notes.
+            float Total(int[] slots)
+            {
+                var sum = 0f;
+                for (var i = 0; i < count; i++)
+                {
+                    sum += cost[i, slots[i]];
+                    for (var j = i + 1; j < count; j++) sum += Clash(i, slots[i], j, slots[j]);
+                }
+                return sum;
+            }
+
+            var random = new Random(1);
+            var best = new int[count];
+            var bestCost = float.MaxValue;
+            for (var attempt = 0; attempt < Attempts; attempt++)
+            {
+                var slots = Enumerable.Range(0, Places.Length).OrderBy(_ => random.Next()).ToArray();
+                if (attempt == 0)
+                {
+                    // First try: every note takes the nearest place still free.
+                    for (var i = 0; i < count; i++)
+                    {
+                        var nearest = i;
+                        for (var j = i + 1; j < slots.Length; j++)
+                            if (cost[i, slots[j]] < cost[i, slots[nearest]]) nearest = j;
+                        (slots[i], slots[nearest]) = (slots[nearest], slots[i]);
+                    }
+                }
+
+                var current = Total(slots);
+                var better = true;
+                while (better)
+                {
+                    better = false;
+                    for (var i = 0; i < count; i++)
+                    for (var j = i + 1; j < slots.Length; j++)
+                    {
+                        (slots[i], slots[j]) = (slots[j], slots[i]);
+                        var changed = Total(slots);
+                        if (changed < current - 0.001f)
+                        {
+                            current = changed;
+                            better = true;
+                        }
+                        else (slots[i], slots[j]) = (slots[j], slots[i]);
+                    }
+                }
+
+                if (current >= bestCost) continue;
+                bestCost = current;
+                Array.Copy(slots, best, count);
+            }
+            return best;
         }
     }
 }

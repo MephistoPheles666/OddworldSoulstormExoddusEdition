@@ -28,7 +28,7 @@ namespace ExoddusMod.Plugin
         private const string Feature = "KeyboardPrompts";
         private const float LookForNew = 0.25f;     // seconds
         private const float ReadBindings = 0.4f;    // seconds
-        private const float ShareOfWidth = 0.58f;   // of the screen, for the whole drawing
+        private const float ShareOfWidth = 0.9f;    // of the screen, for the drawing and the notes around it
 
         private static readonly Color LitCap = new Color(0.95f, 0.77f, 0.24f, 1f);
         private static readonly Color DarkCap = new Color(0.17f, 0.17f, 0.18f, 1f);
@@ -160,7 +160,7 @@ namespace ExoddusMod.Plugin
         {
             var screen = ScreenOf(diagram);
             if (screen == null || diagram.transform.parent == null) return null;
-            var unit = screen.rect.width * ShareOfWidth / KeyboardPicture.Width;
+            var unit = screen.rect.width * ShareOfWidth / (ControlsDrawing.Right - ControlsDrawing.Left);
 
             var root = Rect("ExoddusKeyboard", diagram.transform.parent, Vector2.zero, Vector2.zero);
 
@@ -182,23 +182,19 @@ namespace ExoddusMod.Plugin
 
             foreach (var callout in drawing.Callouts)
             {
-                var above = callout.Note.Y < 0f;
-                var cap = KeyboardPicture.Caps.First(c => Math.Abs(c.CentreX - callout.Target.X) < 0.01f
-                    && Math.Abs(c.CentreY - callout.Target.Y) < 0.01f);
-                // The line stops short of the key's name.
-                var end = At(cap.CentreX, above ? cap.Y + cap.Height * 0.2f : cap.Y + cap.Height * 0.8f);
-                var start = At(callout.Note.X, callout.Note.Y + (above ? 0.3f : -0.3f));
-                Line(root, start, end, Mathf.Max(1.5f, unit * 0.035f));
+                var end = At(callout.End.X, callout.End.Y);
+                Line(root, At(callout.Start.X, callout.Start.Y), end, Mathf.Max(1.5f, unit * 0.035f));
                 Box(root, end, new Vector2(unit * 0.14f, unit * 0.14f), Color.white);
             }
 
             // Notes last, so no line runs over their words.
             foreach (var callout in drawing.Callouts)
                 Words(root, font, At(callout.Note.X, callout.Note.Y),
-                    new Vector2(ControlsDrawing.NoteWidth * unit, unit * 0.65f), callout.Text, unit * 0.38f, NoteColour);
+                    new Vector2(ControlsDrawing.NoteWidth * unit, ControlsDrawing.NoteHeight * unit), callout.Text,
+                    unit * 0.4f, NoteColour);
 
             if (drawing.OffThePicture.Count > 0)
-                Words(root, font, At(KeyboardPicture.Width / 2f, KeyboardPicture.Height + 3.2f),
+                Words(root, font, At(KeyboardPicture.Width / 2f, -2.7f),
                     new Vector2(KeyboardPicture.Width * unit, unit * 0.65f),
                     string.Join("     ", drawing.OffThePicture), unit * 0.38f, NoteColour);
             return root;

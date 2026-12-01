@@ -47,6 +47,31 @@ namespace ExoddusMod.Core
 
         public static bool HasIcons(string text) => Icon.IsMatch(text);
 
+        private static readonly Regex AnyTag = new Regex("<[^>]*>");
+
+        /// <summary>The text is one icon and nothing else: the game draws such an icon inside a ring or a box.</summary>
+        public static bool StandsAlone(string text)
+            => Icon.Matches(text).Count == 1 && AnyTag.Replace(text, "").Trim().Length == 0;
+
+        /// <summary>A key's name where room is short.</summary>
+        public static string Short(string key) => key switch
+        {
+            "LEFT SHIFT" => "SHIFT",
+            "LEFT CONTROL" => "CTRL",
+            "LEFT ALT" => "ALT",
+            "RIGHT SHIFT" => "R SHIFT",
+            "RIGHT CONTROL" => "R CTRL",
+            "RETURN" => "ENTER",
+            "BACKSPACE" => "BKSP",
+            _ => key,
+        };
+
+        /// <summary>
+        /// Letter size, as a share of the icon's own size, for a name of this many letters written where the icon
+        /// was: a single letter is about as big as the icon's, a long name shrinks to stay inside the ring.
+        /// </summary>
+        public static float RingScale(int letters) => Math.Clamp(1.9f / Math.Max(1, letters), 0.3f, 0.85f);
+
         public static IReadOnlyList<string> IconsIn(string text)
             => Icon.Matches(text).Select(match => match.Groups[1].Value).ToList();
 

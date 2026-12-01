@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using ExoddusMod.Core;
 using HarmonyLib;
 using TMPro;
@@ -18,6 +19,17 @@ namespace ExoddusMod.Plugin.Features
         // The tagged text as the game last handed it over, per on-screen text: once the keys are written in, the
         // tags are gone, and the keyboard picture needs them to follow a rebinding.
         private static readonly Dictionary<int, string> Originals = new Dictionary<int, string>();
+
+        // How a text was set up before a key name was written into the ring of its icon, to put it back.
+        private sealed class Setup
+        {
+            public bool Wrapping;
+            public bool AutoSizing;
+            public float Size;
+            public TextOverflowModes Overflow;
+        }
+
+        private static readonly Dictionary<int, Setup> Ringed = new Dictionary<int, Setup>();
 
         internal static bool Installed { get; private set; }
 
@@ -59,7 +71,17 @@ namespace ExoddusMod.Plugin.Features
                 var original = text.text;
                 if (original == null || !KeyboardPrompts.HasIcons(original)) return;
                 Originals[text.GetInstanceID()] = original;
-                if (!global::OddInput.isUsingKeyboard) return;
+                if (!global::OddInput.isUsingKeyboard)
+                {
+                    PutBack(text);
+                    return;
+                }
+                if (KeyboardPrompts.StandsAlone(original) && IsRingSized(text))
+                {
+                    runTheGames = !WriteInRing(text, original);
+                    return;
+                }
+                PutBack(text);
 
                 var swapped = KeyboardPrompts.Replace(original, InMenu(text.transform), KeyFor);
                 if (swapped.Text != original) text.text = swapped.Text;
@@ -68,6 +90,50 @@ namespace ExoddusMod.Plugin.Features
                 runTheGames = swapped.Missing.Count > 0;   // it turns what is left into controller icons
             });
             return runTheGames;
+        }
+
+        // Room for about two letters: the text exists only to draw one icon.
+        private static bool IsRingSized(TMP_Text text)
+            => Ringed.ContainsKey(text.GetInstanceID()) || text.rectTransform.rect.width < text.fontSize * 2.5f;
+
+        // One short line, as small as the name needs, in the middle of where the icon was.
+        private static bool WriteInRing(TMP_Text text, string original)
+        {
+            var keys = KeyboardPrompts.KeysFor(KeyboardPrompts.IconsIn(original)[0], InMenu(text.transform), KeyFor);
+            if (keys.Count == 0) return false;
+            var name = KeyboardPrompts.Short(keys[0]);
+
+            var id = text.GetInstanceID();
+            if (!Ringed.TryGetValue(id, out var setup))
+            {
+                Ringed[id] = setup = new Setup
+                {
+                    Wrapping = text.enableWordWrapping,
+                    AutoSizing = text.enableAutoSizing,
+                    Size = text.fontSize,
+                    Overflow = text.overflowMode,
+                };
+                NoteOnce(string.Format(CultureInfo.InvariantCulture,
+                    "PROMPT icon in a ring on {0}: room {1:F0} wide, letters {2:F0}, key {3}", text.gameObject.name,
+                    text.rectTransform.rect.width, setup.Size, name));
+            }
+            text.enableWordWrapping = false;
+            text.enableAutoSizing = false;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.fontSize = setup.Size * KeyboardPrompts.RingScale(name.Length);
+            text.text = $"<b>{name}</b>";
+            return true;
+        }
+
+        private static void PutBack(TMP_Text text)
+        {
+            var id = text.GetInstanceID();
+            if (!Ringed.TryGetValue(id, out var setup)) return;
+            text.enableWordWrapping = setup.Wrapping;
+            text.enableAutoSizing = setup.AutoSizing;
+            text.fontSize = setup.Size;
+            text.overflowMode = setup.Overflow;
+            Ringed.Remove(id);
         }
 
         internal static string KeyFor(string category, string action)
