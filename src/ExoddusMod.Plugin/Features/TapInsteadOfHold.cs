@@ -23,7 +23,19 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(BeforeTutorialUpdate)));
             harmony.Patch(AccessTools.Method(typeof(global::InGamePromptScreen), "OddUpdate"),
                 prefix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(BeforePromptUpdate)));
+
+            // The words follow: "hold ... to" becomes "press ... to" for what one press now does.
+            harmony.Patch(AccessTools.Method(typeof(global::TutorialScreen), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(Reword)));
+            harmony.Patch(AccessTools.Method(typeof(global::InGamePromptScreen), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(Reword)));
+            harmony.Patch(AccessTools.Method(typeof(global::HelpTriggerScreen), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(Reword)));
+            harmony.Patch(AccessTools.Method(typeof(global::InteractScreen), "OddUpdate"),
+                postfix: new HarmonyMethod(typeof(TapInsteadOfHold), nameof(Reword)));
         }
+
+        private static void Reword(MonoBehaviour __instance) => Guard.Run(Feature, () => PromptWords.Keep(__instance));
 
         // The game only has an active held interaction once the key went down on something. It knows four kinds:
         // tying and pickpocketing a slig, untying and healing a Mudokon. It still checks that the key is down, then

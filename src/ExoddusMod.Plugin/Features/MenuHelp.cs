@@ -18,9 +18,11 @@ namespace ExoddusMod.Plugin.Features
         internal const string ObjectName = "ExoddusModHelp";
 
         // Where the panels go, as fractions of the screen (left, bottom, right, top), in free space of that menu.
-        // The main menu has only a low strip under its entries, so the list is split into two columns there.
-        private static readonly Vector4 MainMenuLeft = new Vector4(0.093f, 0.006f, 0.335f, 0.138f);
-        private static readonly Vector4 MainMenuRight = new Vector4(0.35f, 0.006f, 0.6f, 0.138f);
+        // On the main menu the list is split into two columns under the entries; how high they may reach follows
+        // from where the entries are (see MainMenuArranger). Widths are from the left edge of the entries.
+        private const float MainMenuBottom = 0.008f;
+        private const float ColumnWidth = 0.245f;
+        private const float SecondColumn = 0.26f;
         private static readonly Vector4 PauseMenuArea = new Vector4(0.036f, 0.05f, 0.268f, 0.45f);
 
         // What each panel shows is remembered here, not read back: the game routes reading an on-screen text through
@@ -65,12 +67,18 @@ namespace ExoddusMod.Plugin.Features
             // State 0 is the list of main menu entries; anything else is a submenu.
             Guard.Run(Feature, () =>
             {
-                if ((int)__instance.mCurrentState == 0) LevelInfoMover.Keep(__instance);
-                if (Lines == null) return;
-                var visible = HelpText.ShownInMenu((int)__instance.mCurrentState == 0, Toggles.Status());
+                var root = (int)__instance.mCurrentState == 0;
+                var plan = root ? MainMenuArranger.Keep(__instance) : null;
+                if (Lines == null || (root && plan == null)) return;   // the entries are not there yet
+                var visible = HelpText.ShownInMenu(root, Toggles.Status());
+                var left = plan?.Left ?? 0f;
+                var top = plan?.HelpTop ?? 0f;
                 var (first, second) = HelpText.Columns(Lines());
-                Show(__instance, "left", MainMenuLeft, HelpText.Render(HelpText.Title, first), visible);
-                Show(__instance, "right", MainMenuRight, HelpText.Render(" ", second), visible);
+                Show(__instance, "left", new Vector4(left, MainMenuBottom, left + ColumnWidth, top),
+                    HelpText.Render(HelpText.Title, first), visible);
+                Show(__instance, "right",
+                    new Vector4(left + SecondColumn, MainMenuBottom, left + SecondColumn + ColumnWidth, top),
+                    HelpText.Render(" ", second), visible);
             });
         }
 
@@ -95,6 +103,11 @@ namespace ExoddusMod.Plugin.Features
             }
             foreach (var layer in panel.Outline) Toggle(layer, visible);
             foreach (var layer in panel.Face) Toggle(layer, visible);
+            if (visible)   // the room can change, with the resolution for example
+            {
+                foreach (var layer in panel.Outline) Fit(layer, area);
+                foreach (var layer in panel.Face) Fit(layer, area);
+            }
             if (visible && panel.Content != content)   // the switches change while the menu is open
             {
                 var plain = HelpText.Plain(content);
@@ -107,6 +120,15 @@ namespace ExoddusMod.Plugin.Features
         private static void Toggle(TextMeshProUGUI layer, bool visible)
         {
             if (layer.gameObject.activeSelf != visible) layer.gameObject.SetActive(visible);
+        }
+
+        private static void Fit(TextMeshProUGUI layer, Vector4 area)
+        {
+            var rect = layer.rectTransform;
+            var low = new Vector2(area.x, area.y);
+            var high = new Vector2(area.z, area.w);
+            if (rect.anchorMin != low) rect.anchorMin = low;
+            if (rect.anchorMax != high) rect.anchorMax = high;
         }
 
         private static Panel Build(Component screen, Vector4 area)
@@ -156,7 +178,7 @@ namespace ExoddusMod.Plugin.Features
             text.enableWordWrapping = false;
             text.enableAutoSizing = true;      // fits the free space at any resolution
             text.fontSizeMin = 8f;
-            text.fontSizeMax = 26f;
+            text.fontSizeMax = 22f;
             return text;
         }
     }

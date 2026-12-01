@@ -611,12 +611,44 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(KeyboardPrompts.RingScale(1) == 0.85f);
     Check(KeyboardPrompts.RingScale(5) * 5 <= 2f && KeyboardPrompts.RingScale(5) >= 0.3f);
 }
-// MainMenu_TheLevelInfoUnderTheEntriesMovesUpClearOfTheHelp
+// MainMenu_TheLevelInfoAndTheHelpNeverMeet_HoweverTheMenuIsLaidOut
 {
-    Check(MenuLayout.IsLevelInfo(0.124f, 0.180f) && MenuLayout.IsLevelInfo(0.194f, 0.153f));   // as on the owner's screen
-    Check(!MenuLayout.IsLevelInfo(0.125f, 0.292f));   // QUIT
-    Check(!MenuLayout.IsLevelInfo(0.93f, 0.04f));     // the footer
-    Check(0.180f + MenuLayout.LevelInfoLift < 0.72f && 0.153f + MenuLayout.LevelInfoLift > 0.58f);   // title .. entries
+    // the entry centres as measured on the owner's 16:9 screen (shares of the height, from the bottom)
+    var wide = new[] { 0.551f, 0.514f, 0.477f, 0.440f, 0.403f, 0.366f, 0.329f, 0.292f };
+    // the same menu squeezed and stretched, as other shapes of screen and menu scales would lay it out
+    foreach (var (scale, shift) in new[] { (1f, 0f), (0.8f, 0.1f), (1.2f, -0.12f), (0.6f, 0.2f) })
+    {
+        var entries = wide.Select(y => y * scale + shift).ToArray();
+        var pitch = MenuLayout.Pitch(entries);
+        Check(Math.Abs(pitch - 0.037f * scale) < 0.002f, $"pitch at {scale}");
+        var helpTop = MenuLayout.HelpTop(entries, null);
+        Check(helpTop < entries.Min() - pitch * 0.5f, $"help below the last entry at {scale}");
+        var info = MenuLayout.InfoCentre(entries);
+        Check(info > entries.Max() + pitch, $"info above the first entry at {scale}");
+        Check(info > helpTop + pitch * 4);
+        // if the info block cannot be moved, the help ends under it instead
+        var stuck = MenuLayout.HelpTop(entries, entries.Min() - pitch * 3.5f);
+        Check(stuck < entries.Min() - pitch * 3.5f, $"help under the unmoved info at {scale}");
+    }
+    // which texts are the info block: under the menu, on its side of the screen
+    var shown = wide;
+    Check(MenuLayout.IsUnderMenu(0.124f, 0.180f, shown) && MenuLayout.IsUnderMenu(0.194f, 0.153f, shown));
+    Check(!MenuLayout.IsUnderMenu(0.125f, 0.292f, shown));    // QUIT
+    Check(!MenuLayout.IsUnderMenu(0.94f, 0.038f, shown));     // the footer
+    Check(!MenuLayout.IsUnderMenu(0.5f, 0.98f, shown));       // the mod's own list at the top
+}
+// Prompts_HoldBecomesPressOnlyWhereOneTapNowDoesIt
+{
+    Check(PromptWording.OneTap("HOLD TO CONTINUE") == "PRESS TO CONTINUE");
+    Check(PromptWording.OneTap("Hold <b>[E]</b> to tie the Slig") == "Press <b>[E]</b> to tie the Slig");
+    Check(PromptWording.OneTap("hold <sprite=\"InputButton\" name=\"Face_Left\"> to heal") ==
+          "press <sprite=\"InputButton\" name=\"Face_Left\"> to heal");
+    Check(PromptWording.OneTap("HOLD [SPACE] TO CLOSE") == "PRESS [SPACE] TO CLOSE");
+    Check(PromptWording.OneTap("Hold E to pickpocket. Hold E to untie.") == "Press E to pickpocket. Press E to untie.");
+    // levers and everything else that really needs holding stay as written
+    Check(PromptWording.OneTap("Hold E to slow the pistons") == "Hold E to slow the pistons");
+    Check(PromptWording.OneTap("Hold to talk to all") == "Hold to talk to all");
+    Check(PromptWording.OneTap("Hold the lever. Press E to continue.") == "Hold the lever. Press E to continue.");
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
