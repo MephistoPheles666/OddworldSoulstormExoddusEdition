@@ -30,7 +30,7 @@ namespace ExoddusMod.Core
             if (auto)
             {
                 lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));
-                lines.Add(new HelpLine("S + RMB", "Distant slig: aim at the near platform"));
+                lines.Add(new HelpLine("RMB / S+RMB", "Distant slig: aim aside / near platform"));
             }
             return lines;
         }

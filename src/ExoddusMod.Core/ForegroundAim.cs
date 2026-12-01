@@ -64,12 +64,13 @@ namespace ExoddusMod.Core
 
         // The game stops a bullet at the first solid thing, the slig's own platform included, so the bullet is moved
         // along its straight line to just short of the spot.
-        public static ForegroundShot Shot(Vector3 muzzle, Vector3 target, float speed)
+        // A shot along the slig's own lane leaves from the gun instead, so that whatever stands in the way is hit.
+        public static ForegroundShot Shot(Vector3 muzzle, Vector3 target, float speed, bool startNearTarget)
         {
             var way = target - muzzle;
             var distance = way.Length();
             var direction = distance > 0f ? way / distance : Vector3.UnitX;
-            var start = distance > HitWindow ? target - direction * HitWindow : muzzle;
+            var start = startNearTarget && distance > HitWindow ? target - direction * HitWindow : muzzle;
             return new ForegroundShot(start, direction * speed, FlightTime);
         }
 

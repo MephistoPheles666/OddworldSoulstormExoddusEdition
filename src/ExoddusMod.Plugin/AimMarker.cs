@@ -21,6 +21,16 @@ namespace ExoddusMod.Plugin
 
         public AimMarker(IntPtr pointer) : base(pointer) { }
 
+        // Late in the frame, so that the gunner's heading is set after the game has posed it.
+        private void LateUpdate()
+        {
+            Guard.Run("Gunner", () =>
+            {
+                var slig = DistantSlig.Held;
+                if (slig != null && slig.IsPossessed) DistantSligAim.Face(slig);
+            });
+        }
+
         private void Update()
         {
             Guard.Run("AimMarker", () =>

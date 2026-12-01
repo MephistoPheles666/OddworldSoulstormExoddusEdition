@@ -204,7 +204,7 @@ Check(!SkipRules.TapSkips(true, true, false, true));     // pause menu
 // HelpText_ListsEveryKeyAndOnlyTheFeaturesThatAreOn
 {
     var all = HelpText.Lines(skip: true, tap: true, mines: true, auto: true);
-    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "S + RMB" }));
+    Check(all.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10", "SPACE", "ONE TAP", "FLYING MINES", "CHANT", "RMB / S+RMB" }));
     Check(all.All(l => l.Text.Length > 0));
     var off = HelpText.Lines(skip: false, tap: false, mines: false, auto: false);
     Check(off.Select(l => l.Key).SequenceEqual(new[] { "F6", "F7", "F8 / F9", "F10" }));
@@ -315,12 +315,43 @@ Check(!ForegroundAim.Active(true, true, false));
 {
     static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
     static bool Near(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => System.Numerics.Vector3.Distance(a, b) < 0.001f;
-    var shot = ForegroundAim.Shot(V(0, 0, 40), V(0, 30, 0), speed: 100f);
+    var shot = ForegroundAim.Shot(V(0, 0, 40), V(0, 30, 0), speed: 100f, startNearTarget: true);
     Check(Near(shot.Velocity, V(0, 60, -80)));
     // HitWindow short of the spot, on the straight line from the gun
     Check(Near(shot.Start, V(0, 30, 0) - V(0, 0.6f, -0.8f) * ForegroundAim.HitWindow));
     Check(shot.LifeTime * 100f > ForegroundAim.HitWindow);
-    Check(Near(ForegroundAim.Shot(V(0, 0, 0), V(1, 0, 0), 100f).Start, V(0, 0, 0)));   // very close: no jump
+    Check(Near(ForegroundAim.Shot(V(0, 0, 0), V(1, 0, 0), 100f, true).Start, V(0, 0, 0)));   // very close: no jump
+}
+
+// Gunner_LeftAndRightMeanLeftAndRightOnTheScreen
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    static bool Near(System.Numerics.Vector3? a, System.Numerics.Vector3 b) => a.HasValue && System.Numerics.Vector3.Distance(a.Value, b) < 0.001f;
+    // the platform runs along x; whichever way the lane normal points, "right" is the camera's right
+    Check(Near(Gunner.ScreenRight(V(0, 0, 1), V(0.9f, 0, -0.4f)), V(1, 0, 0)));
+    Check(Near(Gunner.ScreenRight(V(0, 0, -1), V(0.9f, 0, -0.4f)), V(1, 0, 0)));
+    Check(Near(Gunner.ScreenRight(V(0, 0, 1), V(-1, 0, 0)), V(-1, 0, 0)));      // camera looking from the other side
+
+    var right = V(1, 0, 0);
+    var slig = V(10, 5, 40);
+    // not aiming: the keys turn it, nothing else does
+    Check(Near(Gunner.Facing(slig, null, false, right, leftKey: true, rightKey: false), V(-1, 0, 0)));
+    Check(Near(Gunner.Facing(slig, null, false, right, false, true), V(1, 0, 0)));
+    Check(Gunner.Facing(slig, null, false, right, false, false) == null);
+    Check(Gunner.Facing(slig, null, false, right, true, true) == null);
+    // aiming sideways: it faces the side of the spot, staying in its own lane; keys do not matter
+    Check(Near(Gunner.Facing(slig, V(2, 9, 38), false, right, false, true), V(-1, 0, 0)));
+    Check(Near(Gunner.Facing(slig, V(18, 1, 43), false, right, true, false), V(1, 0, 0)));
+    // aiming at the near platform: it turns its whole body towards the spot, level
+    Check(Near(Gunner.Facing(slig, V(10, -9, 10), true, right, false, false), V(0, 0, -1)));
+    Check(Gunner.Facing(slig, V(10, -9, 40), true, right, false, false) == null);      // straight below: no heading
+}
+// Gunner_ASidewaysShotLeavesFromTheGunSoWhateverIsInTheWayIsHit
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var muzzle = V(0, 0, 0); var spot = V(20, 0, 0);
+    Check(ForegroundAim.Shot(muzzle, spot, 100f, startNearTarget: false).Start == muzzle);
+    Check(ForegroundAim.Shot(muzzle, spot, 100f, startNearTarget: true).Start == V(20 - ForegroundAim.HitWindow, 0, 0));
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");

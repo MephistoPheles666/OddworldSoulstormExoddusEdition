@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using ExoddusMod.Core;
 using HarmonyLib;
@@ -7,14 +8,30 @@ using NumericsVector = System.Numerics.Vector3;
 namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
-    /// Shooting from the background onto Abe's platform. The game's own aiming and firing stay as they are; while
-    /// the crouch key and the right button are held, each bullet the distant slig fires is sent to the spot under
-    /// the mouse pointer on Abe's platform, and the mod draws its own crosshair there.
+    /// The gunner's aim. The game's own aim mode, trigger and gun are used; the mod decides which way the distant
+    /// slig faces and sends each bullet to the spot under the mouse pointer: in the slig's own lane, or with the
+    /// crouch key (S) held, on Abe's platform.
     /// </summary>
     internal static class DistantSligAim
     {
         private const string Feature = "AutoPossession";
-        private static readonly CallGate Notes = new CallGate(15, 2.0);
+        private static readonly CallGate Notes = new CallGate(30, 1.0);
+        private static Vector3? _facing;
+        private static int _facingSlig;
+
+        private readonly struct Aim
+        {
+            public readonly NumericsVector Spot;
+            public readonly bool AtNearPlatform;
+            public readonly string On;
+
+            public Aim(NumericsVector spot, bool atNearPlatform, string on)
+            {
+                Spot = spot;
+                AtNearPlatform = atNearPlatform;
+                On = on;
+            }
+        }
 
         public static void Install(Harmony harmony)
         {
@@ -23,9 +40,34 @@ namespace ExoddusMod.Plugin.Features
                 postfix: new HarmonyMethod(typeof(DistantSligAim), nameof(AfterSligBullet)));
         }
 
-        /// <summary>Is the player aiming at Abe's platform right now?</summary>
+        /// <summary>Is the player aiming with this distant slig right now?</summary>
         internal static bool Aiming(global::ShootingSlig slig)
-            => ForegroundAim.Active(DistantSlig.IsHeld(slig), Input.GetKey(KeyCode.S), Input.GetMouseButton(1));
+            => DistantSlig.IsHeld(slig) && Input.GetMouseButton(1);
+
+        /// <summary>Turns the gunner. Runs late in the frame, after the game has posed it.</summary>
+        internal static void Face(global::PantsSlig slig)
+        {
+            var camera = Camera.main;
+            var abe = global::App.abe;
+            if (camera == null || abe == null || Time.timeScale <= 0f) return;
+
+            if (_facingSlig != slig.GetInstanceID())
+            {
+                _facingSlig = slig.GetInstanceID();
+                _facing = null;
+            }
+
+            var normal = LaneNormal(abe, camera);
+            var right = Gunner.ScreenRight(normal, ToNumerics(camera.transform.right));
+            var aim = Aiming(slig) ? FindAim(camera, abe, slig, normal) : null;
+            var wanted = Gunner.Facing(ToNumerics(slig.transform.position), aim?.Spot, aim?.AtNearPlatform ?? false, right,
+                Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow),
+                Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow));
+            if (wanted != null) _facing = ToUnity(wanted.Value);
+
+            // Re-applied every frame: the game would otherwise turn it back to its own idea of the heading.
+            if (_facing != null) slig.transform.rotation = Quaternion.LookRotation(_facing.Value, Vector3.up);
+        }
 
         private static void AfterSligBullet(global::Projectile __instance, global::ShootingSlig slig)
         {
@@ -37,16 +79,12 @@ namespace ExoddusMod.Plugin.Features
                 var abe = global::App.abe;
                 if (camera == null || abe == null) return;
 
-                var ray = camera.ScreenPointToRay(Input.mousePosition);
-                var normal = ForegroundAim.LaneNormal(ToNumerics(abe.transform.forward), ToNumerics(camera.transform.forward));
-                var spot = SurfaceUnderPointer(ray, abe.transform.position, ToUnity(normal), slig, out var on)
-                    ?? ForegroundAim.PointOnPlane(ToNumerics(ray.origin), ToNumerics(ray.direction),
-                        ToNumerics(abe.transform.position), normal);
-                if (spot == null) return;
+                var aim = FindAim(camera, abe, slig, LaneNormal(abe, camera));
+                if (aim == null) return;
 
                 var muzzle = __instance.transform.position;
                 var speed = __instance.velocity.magnitude;
-                var shot = ForegroundAim.Shot(ToNumerics(muzzle), spot.Value, speed);
+                var shot = ForegroundAim.Shot(ToNumerics(muzzle), aim.Value.Spot, speed, aim.Value.AtNearPlatform);
                 var start = ToUnity(shot.Start);
                 var velocity = ToUnity(shot.Velocity);
 
@@ -59,25 +97,44 @@ namespace ExoddusMod.Plugin.Features
 
                 if (Notes.ShouldLog("shot", Time.realtimeSinceStartup, out _))
                 {
+                    var spot = aim.Value.Spot;
                     var mouse = Input.mousePosition;
                     Probe.Note(string.Format(CultureInfo.InvariantCulture,
-                        "AIM foreground shot from ({0:F1},{1:F1},{2:F1}) to ({3:F1},{4:F1},{5:F1}), speed {6:F0}, plane normal ({7:F2},{8:F2},{9:F2}), Abe z {10:F1}, mouse ({11:F0},{12:F0}) of {13}x{14}, on {15}",
-                        muzzle.x, muzzle.y, muzzle.z, spot.Value.X, spot.Value.Y, spot.Value.Z, speed,
-                        normal.X, normal.Y, normal.Z, abe.transform.position.z, mouse.x, mouse.y, Screen.width, Screen.height, on));
+                        "AIM {0} shot from ({1:F1},{2:F1},{3:F1}) to ({4:F1},{5:F1},{6:F1}) on {7}, speed {8:F0}, mouse ({9:F0},{10:F0}), state={11}",
+                        aim.Value.AtNearPlatform ? "near-platform" : "sideways", muzzle.x, muzzle.y, muzzle.z,
+                        spot.X, spot.Y, spot.Z, aim.Value.On, speed, mouse.x, mouse.y, slig.State));
                 }
             });
+        }
+
+        private static NumericsVector LaneNormal(global::Abe abe, Camera camera)
+            => ForegroundAim.LaneNormal(ToNumerics(abe.transform.forward), ToNumerics(camera.transform.forward));
+
+        // The plane is Abe's platform with the crouch key held, otherwise the lane the slig itself stands in.
+        private static Aim? FindAim(Camera camera, global::Abe abe, global::ShootingSlig slig, NumericsVector normal)
+        {
+            var near = ForegroundAim.Active(true, Input.GetKey(KeyCode.S), true);
+            var lanePoint = near ? abe.transform.position : slig.transform.position;
+            var ray = camera.ScreenPointToRay(Input.mousePosition);
+
+            var surface = SurfaceUnderPointer(ray, lanePoint, ToUnity(normal), slig, out var on);
+            if (surface != null) return new Aim(surface.Value, near, on);
+
+            var plane = ForegroundAim.PointOnPlane(ToNumerics(ray.origin), ToNumerics(ray.direction),
+                ToNumerics(lanePoint), normal);
+            return plane == null ? (Aim?)null : new Aim(plane.Value, near, "the lane's plane");
         }
 
         // What the pointer really rests on: an edge of the platform, its middle, an enemy standing on it.
         private static NumericsVector? SurfaceUnderPointer(Ray ray, Vector3 lanePoint, Vector3 laneNormal,
             global::ShootingSlig shooter, out string on)
         {
-            on = "the platform's plane";
+            on = null;
             var found = Physics.RaycastAll(ray.origin, ray.direction, 600f, ~0, QueryTriggerInteraction.Ignore);
             if (found == null || found.Length == 0) return null;
 
-            var hits = new System.Collections.Generic.List<AimHit>();
-            var points = new System.Collections.Generic.List<(Vector3 Point, string Name)>();
+            var hits = new List<AimHit>();
+            var points = new List<(Vector3 Point, string Name)>();
             for (var i = 0; i < found.Length; i++)
             {
                 var collider = found[i].collider;

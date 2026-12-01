@@ -144,3 +144,8 @@ Naplósor jelöltenként a mélységgel és Abe mélységével, valamint az `Abe
 **Kódból:** a játékos-slig lövése: `PantsSlig.PlayerAimMoveExecute` → `Gun` → `Projectile.Shoot(slig)`. A játék mélységi lövései `minTravelDistance`-szel haladnak át a díszleteken (a pontos jelentése következtetés).
 **Megoldás:** `ForegroundAim` (Core, tesztelt) + `DistantSligAim`: a tartott slig lövedékének sebessége, iránya, `minTravelDistance` és élettartama a `Projectile.Shoot(ShootingSlig)` postfixében íródik át, ha `S`/`X` és jobb egérgomb lenyomva. Naplósor: `AIM foreground shot`.
 **Nem igazolt:** a játék engedi-e a célzást és a lövést a guggolás gombja mellett; a célkereszt egybeesik-e a számított célponttal; a lövedék eléri-e a célt.
+
+## Gunner mód, 1. próbaváltozat (a megrendelő jóváhagyta)
+**Elv:** a játék célzó állapota, ravasza, fegyvere és kilépése marad; a két irány-kérdés (`InputInFacingDirection`, `InputInOppositeFacingDirection`) a tartott sligre `false`; a nézésirányt a mod állítja `LateUpdate`-ben (`Gunner.Facing`); minden célzott lövedék a célpontra megy (`DistantSligAim`); a test rögzítése marad.
+**Eltérés a javaslattól:** a gépi slig `ShootZ*` animációi ebben a változatban nincsenek bekötve; előbb azt próbáljuk ki, hogy a test célpont felé forgatása elég-e.
+**A próbának eldöntendő:** megmarad-e a mod által beállított nézésirány; tüzel-e a játék minden célirányba; működik-e a kilépés mindkét módja; látszik-e értelmes célzó mozdulat.

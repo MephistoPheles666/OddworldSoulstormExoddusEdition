@@ -39,6 +39,12 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforePathAdvance)));
             harmony.Patch(AccessTools.Method(typeof(global::Character), "Move"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeBodyMove)));
+            // Gunner: to both of the game's questions about the movement keys the answer is "no" for the held slig, so
+            // it never starts walking or turning by itself. Everything else it asks for (aim, fire, leaving) stays.
+            harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInFacingDirection"),
+                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterAskedForDirection)));
+            harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInOppositeFacingDirection"),
+                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterAskedForDirection)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "EndPossession"),
                 postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterSligReleased)));
             harmony.Patch(AccessTools.Method(typeof(global::PantsSlig), "OddUpdate"),
@@ -107,6 +113,16 @@ namespace ExoddusMod.Plugin.Features
             if (!pinned) return true;
             __result = StandingOnGround;
             return false;
+        }
+
+        private static void AfterAskedForDirection(global::ControllableCharacter __instance, ref bool __result)
+        {
+            var answer = __result;
+            Guard.Run(Feature, () =>
+            {
+                if (answer && IsHeld(__instance)) answer = false;
+            });
+            __result = answer;
         }
 
         private static void BeforeSligUpdate(global::PantsSlig __instance)

@@ -25,18 +25,22 @@ Az eredeti Oddysee és Exoddus néhány mechanikája hiányzik a Soulstormból, 
 **Módosítás a 2026-11-30-i játékpróbák után (a megrendelő kérése; felülírja az ellentmondó fenti pontokat):**
 - Az automatikus átugrás **csak akkor** történik, ha a képernyőn **kizárólag háttérben lévő** slig látszik. Ha a fő síkban is látszik gyalogos slig, a kántálás a megszokott, irányított gömböt adja. Az azonnali (repülés nélküli) átugrás megfelel.
 - Automatikusan megszállt (háttérbeli) slignél **a kamera Abe nézetében marad**: a távoli sliget kívülről, messziről látni.
-- Az ilyen sliggel **csak forogni lehet** (és célozni, lőni); oldalra járni nem, mert a platformján kívül nincs pálya, és leesik. *(A tervíró döntése: ez minden háttérbeli sligre vonatkozik.)*
+- Az ilyen sliggel **forogni, célozni és lőni lehet**; oldalra járni nem, mert a platformján kívül nincs pálya, és leesik. *(A tervíró döntése: ez minden háttérbeli sligre vonatkozik.)*
 - A nagyon távoli (mesterlövész) sligek is legyenek megszállhatók.
 - Checkpoint visszatöltése után ugyanaz a slig újra megszállható.
 - *(A tervíró döntése)* „Háttérben” = a kamera irányában mérve legalább 8 egységgel mélyebben vagy előrébb áll, mint Abe. A küszöb a próbák alapján hangolható.
 
-### 2. Lövés a háttér platformról
-*A megrendelő 2026-12-01-i leírása; felülírja a korábbi, emlékezet alapján írt „kamera felé lő, lefelé gomb” változatot.*
-- A háttérben megszállt (automatikusan elfoglalt) sliggel a játékos a guggolás gombját (**S**) nyomva tartja, közben a **jobb egérgombbal** céloz az előtéri platformra, a **bal egérgombbal** lő.
-- A célzás **kézi és szabad**: nincs automatikus célzás, és nem csak derékszögben lehet lőni.
-- *(A tervíró döntése)* A célpont az egérmutató alatti pont Abe mélységében. A lövedék a célhoz közeledésig átmegy a díszleteken (a saját platform korlátján is).
-- *(A tervíró döntése)* A gombok nélkül a slig lövése változatlan. Az irányított gömbbel megszállt és az ellenséges sligekre nem vonatkozik. Kontrollerre nincs külön kezelés.
-- A slig kamera felé forduló testtartása nem része ennek a lépésnek.
+### 2. A háttérslig mint lövész („gunner mód”)
+*A megrendelő 2026-12-01-i leírása és jóváhagyása; felülírja a korábbi változatokat.*
+- A lényeg: a játékos érzi, hogy ő irányít, ő céloz, ő húzza meg a ravaszt, és oda lő, ahová céloz.
+- A háttérben megszállt slig **nem mozog** (járás és a játék saját fordulása nélkül).
+- **Jobb egérgomb:** célzás; **bal egérgomb:** lövés.
+  - **S nélkül** oldalirányba, a slig saját sávjában céloz (pl. a mellette álló másik háttérsligre).
+  - **S nyomva tartásával** az előtéri (Abe) platformra céloz.
+- A célzás kézi és szabad, nincs automatikus célzás.
+- *(A tervíró döntése)* A célpont az egérmutató alatti felület a választott sáv közelében, különben a sáv síkja. Előtéri lövésnél a lövedék a célpont közelében folytatja útját (a díszlet nem fogja meg); oldallövésnél a fegyvertől repül, ezért az útjában állót eltalálja.
+- *(A tervíró döntése)* A sliget a mod forgatja: célzáskor a célpont felé (előtéri célnál a teste is arra fordul, akár a kamera felé), célzás nélkül az A/D vagy a bal/jobb nyíl szerint, a képernyőhöz képest.
+- Az irányított gömbbel megszállt és az ellenséges sligekre nem vonatkozik. Kontrollerre nincs külön kezelés.
 - A fő platformon eltalált tárgyakra a 3. pont táblázata érvényes.
 
 ### 3. Szétlőhető és felrobbantható dolgok
