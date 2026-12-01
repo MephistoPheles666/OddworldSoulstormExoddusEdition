@@ -8,6 +8,18 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
+        public const float OffTheFloor = 0.1f;     // the game's fire grid knows spots on the surface, not under it
+
+        /// <summary>Where to ask the game's fire grid: on the floor under the mine, and a step around it.</summary>
+        public static System.Collections.Generic.IReadOnlyList<System.Numerics.Vector3> FireSpots(System.Numerics.Vector3 floor)
+        {
+            var spots = new System.Collections.Generic.List<System.Numerics.Vector3>();
+            foreach (var x in new[] { 0f, 0.9f, -0.9f })
+                foreach (var z in new[] { 0f, 0.9f, -0.9f })
+                    spots.Add(floor + new System.Numerics.Vector3(x, OffTheFloor, z));
+            return spots;
+        }
+
         /// <summary>A burning patch on the ground under or beside a mine sets it off, unless it is frozen.</summary>
         public static bool FireOnGroundSetsOff(bool onFire, bool frozen) => onFire && !frozen;
 

@@ -1011,5 +1011,18 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!MineRules.FireOnGroundSetsOff(false, false) && !MineRules.FireOnGroundSetsOff(true, true));
 }
 
+// Mines_FireIsAskedAboutOnTheFloorUnderAndBesideTheMine
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var floor = V(10, 5, 20);
+    var spots = MineRules.FireSpots(floor);
+    Check(spots.Count == 9 && spots.Distinct().Count() == 9);
+    Check(spots.Contains(floor + V(0, MineRules.OffTheFloor, 0)));                      // right under it
+    Check(spots.All(spot => spot.Y > floor.Y && spot.Y < floor.Y + 0.5f));              // just above the surface, not below it
+    Check(spots.All(spot => Math.Abs(spot.X - floor.X) <= 1.9f && Math.Abs(spot.Z - floor.Z) <= 1.9f));
+    Check(spots.Any(spot => spot.X > floor.X + 0.5f) && spots.Any(spot => spot.X < floor.X - 0.5f)
+          && spots.Any(spot => spot.Z > floor.Z + 0.5f) && spots.Any(spot => spot.Z < floor.Z - 0.5f));   // both lanes
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

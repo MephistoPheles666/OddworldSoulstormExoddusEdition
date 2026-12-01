@@ -142,7 +142,7 @@ namespace ExoddusMod.Plugin.Features
                 if (!MineRules.ReleasesSmoke(__instance.ItemID.ToString()))
                     __instance.HandleEnvironmentHitV2(mine.transform, impact, normal);
                 else
-                    SmokeKeeper.Hold(__instance);
+                    SmokeKeeper.Hold(__instance, impact);
                 Detonate(mine, $"thrown {__instance.gameObject.name}");   // in case the game's handler did not report it
 
                 if (body != null && !body.isKinematic && __instance.gameObject.activeInHierarchy)
@@ -181,19 +181,31 @@ namespace ExoddusMod.Plugin.Features
             {
                 foreach (var (mine, centre) in MineSensor.GroundMines().ToList())
                 {
-                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(centre), !mine.IsEnabled)) continue;
+                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(mine, centre), !mine.IsEnabled)) continue;
                     Detonate(mine, "fire on the ground");
                 }
             });
         }
 
-        // Under the mine and a step to either side, where flames on the floor would be.
-        private static bool OnFireAround(Vector3 centre)
+        private static readonly HashSet<int> GridReported = new HashSet<int>();
+
+        // On the floor under the mine and a step around it, where flames on the ground would be.
+        private static bool OnFireAround(global::Explosive mine, Vector3 centre)
         {
-            foreach (var spot in new[] { Vector3.zero, Vector3.down * 0.6f, Vector3.forward * 0.9f, Vector3.back * 0.9f,
-                         Vector3.right * 0.9f, Vector3.left * 0.9f })
-                if (global::BrewGrid.GetData(centre + spot).IsOnFire) return true;
-            return false;
+            // The mine's centre is above the floor: find the floor first.
+            var floor = centre;
+            if (Physics.Raycast(centre, Vector3.down, out var hit, 3f)) floor = hit.point;
+            var tiles = 0;
+            var burning = false;
+            foreach (var spot in MineRules.FireSpots(new System.Numerics.Vector3(floor.x, floor.y, floor.z)))
+            {
+                var at = new Vector3(spot.X, spot.Y, spot.Z);
+                if (global::BrewGrid.GetDataHandle(at) != global::BrewTileData.BAD_HANDLE) tiles++;
+                if (global::BrewGrid.GetData(at).IsOnFire) burning = true;
+            }
+            if (GridReported.Add(mine.GetInstanceID()))
+                Probe.Note($"MINE {mine.gameObject.name}: fire grid knows {tiles} of 9 spots around it (floor y {floor.y:F1}, mine y {centre.y:F1})");
+            return burning;
         }
 
         internal static void Detonate(global::Explosive mine, string cause)

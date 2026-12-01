@@ -304,3 +304,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Nyílt láng:** a játék a tüzet csempe-rácson tartja (`BrewGrid.GetData(pos).IsOnFire`); a mod negyedmásodpercenként az akna alatti és melletti pontokat kérdezi (`FlyingMines.FireWatch`). A fagyott akna kivétel. **A "lángok" pontos jelentése (égő talaj, égő karakter, láng-csapda) nem tisztázott; égő karakterre nincs külön kezelés.**
 - **Smoke bomba:** a napló szerint a játék saját érzékelése a bombát az akna ütközőjén töri el, a robbanás elfújja a füstöt. **Javítás:** `SmokeKeeper`: robbanás után 1,5 mp-ig (8 egység körzetben, `BlastWindow`) a bomba törését feltartja, akkor engedi el, ahol fekszik; a mine-t érő bomba maga robbantja az aknát. **Hatása igazolatlan:** lehet, hogy a robbanás a bombát egyéb úton is elpusztítja.
 - **Fagyott akna:** a hab mellett leállítja az akna scriptjeit (`OddBehaviour` kikapcsolva, ezzel a beep és a lámpa-pulzus), animációit (forgás), részecskéit és hangjait (`AkSoundEngine.StopAll`); olvadáskor mindent visszakapcsol. **Nem igazolt, hogy a forgás/csipogás tényleg ezekből jön.**
+
+## 19. Játékteszt: tűz az akna alatt, füst-bomba helye
+
+- **Füst-bomba aknán:** a napló szerint a robbanás ~7 egységgel odébb repítette a visszatartott bombát, és a füst (`FX_SmokeScreenKnockout` Explosion) ott jelent meg: ez volt a "második robbanás". Javítás: a `SmokeKeeper` megjegyzi a találat helyét, és a füstöt oda engedi ki.
+- **Tűz az akna alatt:** a napló egyszer sem mutatott "fire on the ground" detonációt. Most a padlót sugárral megkeressük, és 9 pontot kérdezünk a rácstól (`MineRules.FireSpots`, 0,1 egységgel a felszín fölött). Diagnosztika: `MINE ...: fire grid knows N of 9 spots` – ha N=0, a talajon nincs rácscsempe, és másik jelzés kell (pl. égő blob/tűz-prefab közelsége).
+- **Nem tesztelt a játékban** (telepítve, a tesztet a tulajdonos végzi).

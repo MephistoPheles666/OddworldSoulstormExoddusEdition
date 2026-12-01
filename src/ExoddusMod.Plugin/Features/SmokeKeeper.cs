@@ -16,6 +16,7 @@ namespace ExoddusMod.Plugin.Features
         private const string Feature = "MinesExplodeOnAnyHit";
         private static readonly BlastWindow Blasts = new BlastWindow();
         private static readonly List<global::ThrowablePickup> Held = new List<global::ThrowablePickup>();
+        private static readonly Dictionary<int, Vector3> Spots = new Dictionary<int, Vector3>();   // where each was held
 
         public static void Install(Harmony harmony)
         {
@@ -28,9 +29,14 @@ namespace ExoddusMod.Plugin.Features
         public static void Record(Vector3 at) => Blasts.Record(ToNumerics(at), Time.time);
 
         /// <summary>A smoke bomb that bounced off a mine on its own is held as well.</summary>
-        public static void Hold(global::ThrowablePickup bomb)
+        public static void Hold(global::ThrowablePickup bomb) => Hold(bomb, bomb.transform.position);
+
+        /// <summary>The smoke is let out at the spot of the hit, not where the blast has thrown the bomb by then.</summary>
+        public static void Hold(global::ThrowablePickup bomb, Vector3 at)
         {
-            if (!Held.Contains(bomb)) Held.Add(bomb);
+            if (Held.Contains(bomb)) return;
+            Held.Add(bomb);
+            Spots[bomb.GetInstanceID()] = at;
         }
 
         private static bool BeforeBreaking(global::ThrowablePickup __instance, Transform hitTransform)
@@ -72,6 +78,12 @@ namespace ExoddusMod.Plugin.Features
                     if (Blasts.Active(ToNumerics(at), Time.time)) continue;
 
                     Held.Remove(bomb);
+                    if (Spots.TryGetValue(bomb.GetInstanceID(), out var spot))
+                    {
+                        Spots.Remove(bomb.GetInstanceID());
+                        at = spot;
+                        bomb.transform.position = spot;
+                    }
                     Probe.Note($"SMOKE {bomb.gameObject.name} let to break after the blast");
                     bomb.BreakFromImpact(bomb.transform, Vector3.zero, at, Vector3.up, false, false);
                 }
