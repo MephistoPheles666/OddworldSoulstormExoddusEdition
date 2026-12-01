@@ -176,62 +176,55 @@ namespace ExoddusMod.Plugin.Features
         public static void FireWatch()
         {
             if (Time.realtimeSinceStartup < _nextFireLook) return;
-            _nextFireLook = Time.realtimeSinceStartup + 0.25f;
+            _nextFireLook = Time.realtimeSinceStartup + 0.5f;
             Guard.Run(Feature, () =>
             {
-                foreach (var (mine, centre) in MineSensor.GroundMines().ToList())
+                // Only mines near the picture matter, and the scene is searched once for all of them, not once each.
+                var cam = Camera.main;
+                var here = cam == null ? Vector3.zero : cam.transform.position;
+                var near = MineSensor.GroundMines().Where(m => cam == null || (m.Centre - here).magnitude < NearTheView).ToList();
+                if (near.Count == 0) return;
+                var flames = FlamePlaces(near);
+                foreach (var (mine, centre) in near)
                 {
-                    if (!MineRules.FireOnGroundSetsOff(OnFireAround(mine, centre) || FlamesNear(mine, centre), !mine.IsEnabled)) continue;
+                    if (!flames.Any(spot => MineRules.FlamesReach((spot - centre).magnitude))) continue;
+                    if (!MineRules.FireOnGroundSetsOff(true, !mine.IsEnabled)) continue;
                     Detonate(mine, "fire on the ground");
                 }
             });
         }
 
-        // Flames the grid does not know: burning blobs, and particle effects of fire (by name) near the mine.
-        private static bool FlamesNear(global::Explosive mine, Vector3 centre)
+        private const float NearTheView = 45f;
+
+        // Where flames are now: burning blobs, and playing particle effects of fire (by name).
+        private static List<Vector3> FlamePlaces(List<(global::Explosive Mine, Vector3 Centre)> mines)
         {
+            var places = new List<Vector3>();
             foreach (var blob in Object.FindObjectsOfType<global::BaseBlob>())
             {
                 var type = blob.mType;
-                var burning = blob.mIsOnFire || type == global::BaseBlob.BlobType.Fire
-                              || type == global::BaseBlob.BlobType.AbeFlameThrower;
-                if (burning && MineRules.FlamesReach((blob.transform.position - centre).magnitude)) return true;
+                if (blob.mIsOnFire || type == global::BaseBlob.BlobType.Fire || type == global::BaseBlob.BlobType.AbeFlameThrower)
+                    places.Add(blob.transform.position);
             }
             foreach (var system in Object.FindObjectsOfType<ParticleSystem>())
             {
                 var name = system.gameObject.name;
-                if (!system.isPlaying || !MineRules.IsFlameName(name)) continue;
-                if (system.transform.IsChildOf(mine.transform)) continue;
-                var distance = (system.transform.position - centre).magnitude;
-                if (distance <= 6f && Notes.ShouldLog("flame:" + name, Time.realtimeSinceStartup, out _))
-                    Probe.Note($"MINE {mine.gameObject.name}: flame effect {name} {distance:F1} away");
-                if (MineRules.FlamesReach(distance)) return true;
+                if (!MineRules.IsFlameName(name) || !system.isPlaying) continue;
+                var at = system.transform.position;
+                foreach (var (mine, centre) in mines)
+                {
+                    var distance = (at - centre).magnitude;
+                    if (distance > 6f || system.transform.IsChildOf(mine.transform)) continue;
+                    if (Notes.ShouldLog("flame:" + name, Time.realtimeSinceStartup, out _))
+                        Probe.Note($"MINE {mine.gameObject.name}: flame effect {name} {distance:F1} away");
+                    places.Add(at);
+                    break;
+                }
             }
-            return false;
+            return places;
         }
 
         private static readonly CallGate Notes = new CallGate(40, 1.0);
-        private static readonly HashSet<int> GridReported = new HashSet<int>();
-
-        // On the floor under the mine and a step around it, where flames on the ground would be.
-        private static bool OnFireAround(global::Explosive mine, Vector3 centre)
-        {
-            // The mine's centre is above the floor: find the floor first.
-            var floor = centre;
-            if (Physics.Raycast(centre, Vector3.down, out var hit, 3f)) floor = hit.point;
-            var tiles = 0;
-            var burning = false;
-            foreach (var spot in MineRules.FireSpots(new System.Numerics.Vector3(floor.x, floor.y, floor.z)))
-            {
-                var at = new Vector3(spot.X, spot.Y, spot.Z);
-                if (global::BrewGrid.GetDataHandle(at) != global::BrewTileData.BAD_HANDLE) tiles++;
-                if (global::BrewGrid.GetData(at).IsOnFire) burning = true;
-            }
-            if (GridReported.Add(mine.GetInstanceID()))
-                Probe.Note($"MINE {mine.gameObject.name}: fire grid knows {tiles} of 9 spots around it (floor y {floor.y:F1}, mine y {centre.y:F1})");
-            return burning;
-        }
-
         internal static void Detonate(global::Explosive mine, string cause)
         {
             if (!MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) return;

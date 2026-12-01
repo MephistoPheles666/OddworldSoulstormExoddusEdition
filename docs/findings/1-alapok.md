@@ -319,3 +319,4 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Ragadós bomba távol tapad:** a találati alak nagyobb a látható gömbnél; most a sugár felénél tapad (`StickDepth`).
 - **Fehér szűrő a stun mine pukkanásán:** a villanás/ragyogás/képernyő nevű részecskéket kihagyja a másolat, a részecskeméret felső korlátja 0,25 (nem tölthet ki képernyőt). A részecskerendszerek nevei naplózva.
 - Játékban nem tesztelt.
+- **Szaggatás (20. javítás hibája):** a lángkeresés minden aknánál, negyedmásodpercenként végigkereste a jelenetet (`FindObjectsOfType` blobokra és részecskerendszerekre). Most fél másodpercenként egyszer, az összes aknára közösen keres, és csak a kamerától 45 egységen belüli aknákra; a haszontalan rács-lekérdezés kikerült.
