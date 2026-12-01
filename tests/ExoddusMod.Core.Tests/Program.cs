@@ -761,5 +761,40 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(OrbRules.PopSize > 0.1f && OrbRules.PopSize <= 0.35f);
 }
 
+// Sweep_TheGamesInvisibleSightBlockersAreNotWalls
+{
+    Check(MineRules.IsNoWall("Vision Blocker"));           // seen in the log: "blocked by Vision Blocker"
+    Check(MineRules.IsNoWall("Vision Blocker (3)"));
+    Check(!MineRules.IsNoWall("Mesh") && !MineRules.IsNoWall("GPI_LevelWall (35)"));
+}
+// Seen_AnOrbHangingBehindTheLaneIsHitByWhatFliesAcrossItOnScreen
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    // from the owner's log: the orb, and throws that flew 3.5 in front of it without ever counting
+    var orb = V(-3294.6f, 82.3f, -54.5f);
+    var camera = V(-3260f, 78f, -52f);
+    var looking = V(-1f, 0f, 0f);
+    var item = V(-3291.1f, 81.2f, -51.4f);
+    Check(System.Numerics.Vector3.Distance(item, orb) > 3f);                 // in the world they never meet
+    var seen = SeenOnScreen.AtDepthOf(camera, looking, orb, item);
+    Check(seen != null);
+    var (where, scale) = seen!.Value;
+    Check(Math.Abs(where.X - item.X) < 0.001f);                               // brought to the depth of the throw
+    // exactly on the camera's line to the orb: the same spot of the screen
+    var toOrb = System.Numerics.Vector3.Normalize(orb - camera);
+    Check(System.Numerics.Vector3.Distance(toOrb, System.Numerics.Vector3.Normalize(where - camera)) < 0.0001f);
+    Check(scale < 1f && scale > 0.85f);                                      // it looks that much smaller there
+    // a flight through that spot of the screen is a hit, one that passes beside it is not
+    var radius = 1.06f * scale;
+    Check(Sweep.Reaches(where + V(0, -2, 1), where + V(0, 2, -1), where, radius, out _, out _));
+    Check(!Sweep.Reaches(where + V(0, -2, 4), where + V(0, 2, 4), where, radius, out _, out _));
+    // things on another platform altogether are not brought together
+    Check(SeenOnScreen.AtDepthOf(camera, looking, V(-3315f, 82f, -52f), item) == null);
+    Check(SeenOnScreen.AtDepthOf(camera, looking, V(-3200f, 78f, -52f), item) == null);   // behind the camera
+    // an orb standing at the throw's own depth stays where it is
+    var level = SeenOnScreen.AtDepthOf(camera, looking, V(-3291.1f, 70f, -40f), item)!.Value;
+    Check(System.Numerics.Vector3.Distance(level.Where, V(-3291.1f, 70f, -40f)) < 0.001f && level.Scale == 1f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

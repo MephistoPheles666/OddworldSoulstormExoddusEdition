@@ -85,7 +85,9 @@ namespace ExoddusMod.Plugin.Features
                 if (collider.GetComponentInParent<global::FlyingMine>() != null) continue;
                 if (collider.GetComponentInParent<global::ChantSuppressor>() != null) continue;
                 if (collider.GetComponentInParent<global::MovementDetector>() != null) continue;
-                return collider.gameObject.name;
+                var name = collider.gameObject.name;
+                if (MineRules.IsNoWall(name)) continue;
+                return name;
             }
             return null;
         }

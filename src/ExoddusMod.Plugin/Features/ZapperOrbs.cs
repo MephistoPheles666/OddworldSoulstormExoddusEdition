@@ -31,7 +31,7 @@ namespace ExoddusMod.Plugin.Features
         private const float MountedReach = 2.5f;         // a scanner this close to an orb sits on it
         private const float LargestOrbPart = 2f;         // a bigger mesh (a light cone, a rail) says nothing of its size
         private const float SmallestOrbRadius = 0.9f;
-        private const float NearMissDistance = 3f;
+        private const float NearMissDistance = 5f;
         private const float BlastLasts = 6f;
 
         private sealed class Orb
@@ -210,7 +210,7 @@ namespace ExoddusMod.Plugin.Features
             Pickups[pickup.GetInstanceID()] = (impact, Time.time);
             if (OrbRules.SwallowedByOrb(item))
             {
-                Swallow(orb, pickup, item, impact);
+                Swallow(orb, pickup, item, Surface(orb, impact));
                 return;
             }
             Count(orb, pickup, item);
@@ -218,7 +218,7 @@ namespace ExoddusMod.Plugin.Features
             var struck = MovingPart(orb);
             if (item == "StickyFizzyPow")
             {
-                pickup.StickTo(struck, impact);
+                pickup.StickTo(struck, Surface(orb, impact));
                 return;
             }
 
@@ -623,19 +623,43 @@ namespace ExoddusMod.Plugin.Features
             impact = to;
             normal = Vector3.up;
             Refresh();
+            var camera = Camera.main;
             foreach (var orb in Orbs.Values)
             {
                 if (orb.It == null || orb.Destroyed || !orb.It.isActiveAndEnabled) continue;
                 for (var part = 0; part < orb.Parts.Count; part++)
                 {
                     var centre = CentreOf(orb, part);
-                    var radius = orb.Parts[part].Radius + extraReach;
+                    var size = orb.Parts[part].Radius;
+                    var radius = size + extraReach;
+                    var behind = 0f;
                     if (!Sweep.Reaches(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius, out var closest,
                             out var distance))
                     {
-                        if (tellMisses != null && distance <= NearMissDistance)
-                            Miss(orb, tellMisses, "passed by", distance);
-                        continue;
+                        // Not in the world; but does it cross the orb on screen? Some orbs hang behind the lane.
+                        var seen = camera == null ? null : SeenOnScreen.AtDepthOf(
+                            ToNumerics(camera.transform.position), ToNumerics(camera.transform.forward),
+                            ToNumerics(centre), ToNumerics(to));
+                        if (seen == null)
+                        {
+                            if (tellMisses != null && distance <= NearMissDistance)
+                                Miss(orb, tellMisses, "passed by", distance);
+                            continue;
+                        }
+                        var apart = Vector3.Distance(centre, ToUnity(seen.Value.Where));
+                        centre = ToUnity(seen.Value.Where);
+                        radius = size * seen.Value.Scale + extraReach;
+                        if (!Sweep.Reaches(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius, out closest,
+                                out var across))
+                        {
+                            if (tellMisses != null && Mathf.Min(distance, across) <= NearMissDistance)
+                                Miss(orb, tellMisses, string.Format(CultureInfo.InvariantCulture,
+                                    "passed by on screen too (orb {0:F1} off in depth, world {1:F2}), on screen", apart,
+                                    distance), across);
+                            continue;
+                        }
+                        behind = apart;
+                        distance = across;
                     }
                     string blocker = null;
                     foreach (var leg in Sweep.SightLegs(ToNumerics(from), closest, ToNumerics(centre)))
@@ -648,6 +672,9 @@ namespace ExoddusMod.Plugin.Features
                         if (tellMisses != null) Miss(orb, tellMisses, $"blocked by {blocker}", distance);
                         continue;
                     }
+                    if (behind > 0.5f && Notes.ShouldLog($"seen:{orb.It.GetInstanceID()}", Time.realtimeSinceStartup, out _))
+                        Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                            "ORB {0} crossed on screen, {1:F1} off in depth", Name(orb), behind));
                     impact = ToUnity(Sweep.EntryPoint(ToNumerics(from), ToNumerics(to), ToNumerics(centre), radius));
                     normal = (impact - centre).normalized;
                     return orb;

@@ -230,3 +230,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Üvegek:** BrewBottle, WaterBottle, Brewnade az orbon nem törik el a játék módján; fröccsenés/robbanás látványa, semmi nem hullik le.
 - **Stun mine:** a repülő akna robbanásának 0,3-szoros másolata a felületen. **Tűz:** 0,35-szoros.
 - **Játékban semmi sem igazolt.**
+
+## 10. próba (`session-20261201-190342.log`) — az "egy szem" zapper
+**Megrendelő:** a szkenneres zapper (robbanás, láng, dobás, slig lövés, brew bottle), a pukkanás és a tűz mérete jó. Egy zapperen továbbra is minden átrepül.
+
+- **Az előző két magyarázat (falteszt; kihagyott Greeter) nem erre a zapperre vonatkozott.** A Greeterek ebben a naplóban már pusztíthatók voltak.
+- **Gyökérok (adatból):** a napló végén sorozatos dobások (FizzyPop, Flare, FizzyPow, 9x StunMine, Rock; vég: x=-3291,1, y 81,2, z -51…-59) egyetlen zapper körül, amely közben zapolt: `Chantelle (-3294,6; 82,3; -54,5)`. Sem találat, sem "miss" nem került naplóba: **a zapper 3,5 egységgel a dobási sík mögött áll** (a naplózási határ 3, a találati sugár ~1). Képernyőn átrepülnek rajta, térben nem érnek hozzá.
+- **Javítás:** ha a térbeli teszt nem talál, a zappert a kamera látóvonala mentén a repülő tárgy mélységébe vetítjük (`SeenOnScreen`, a naplózott számokkal tesztelve); legfeljebb 5 egység mélységkülönbségig. Tárgyra, lövedékre, lángra egyaránt. A ráragadás és a fröccsenés a zapper felületén jelenik meg. Napló: `ORB ... crossed on screen`.
+- **Második hiba:** `blocked by Vision Blocker` — láthatatlan látás-takaró, nem fal (`MineRules.IsNoWall`; a repülő aknákra is hat).
+- **Játékban nem igazolt.**
