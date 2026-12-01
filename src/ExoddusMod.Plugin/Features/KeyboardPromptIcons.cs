@@ -68,7 +68,7 @@ namespace ExoddusMod.Plugin.Features
             Guard.Run(Feature, () =>
             {
                 if (text == null) return;
-                var original = text.text;
+                var original = ReadOrNull(text);
                 if (original == null || !KeyboardPrompts.HasIcons(original)) return;
                 Originals[text.GetInstanceID()] = original;
                 if (!global::OddInput.isUsingKeyboard)
@@ -90,6 +90,13 @@ namespace ExoddusMod.Plugin.Features
                 runTheGames = swapped.Missing.Count > 0;   // it turns what is left into controller icons
             });
             return runTheGames;
+        }
+
+        // The game reads a text through its translation table, which throws for a text nothing was put in yet.
+        private static string ReadOrNull(TMP_Text text)
+        {
+            try { return text.text; }
+            catch (Il2CppInterop.Runtime.Il2CppException) { return null; }
         }
 
         // Room for about two letters: the text exists only to draw one icon.

@@ -13,7 +13,9 @@ namespace ExoddusMod.Core
     /// </summary>
     public static class MenuLayout
     {
-        private const float InfoAboveFirst = 2.3f;     // entry spacings
+        private const float UsualInfoAboveFirst = 2.65f;   // entry spacings, if the title cannot be measured
+        private const float TitleAtLeast = 3f;             // a title lies this many spacings above the first entry,
+        private const float TitleAtMost = 7f;              // and no farther than this
         private const float HelpUnderLast = 0.9f;
         private const float HelpUnderInfo = 0.5f;
 
@@ -26,8 +28,26 @@ namespace ExoddusMod.Core
             return steps.Count == 0 ? 0.037f : steps[steps.Count / 2];
         }
 
-        /// <summary>Where the middle of the level info block goes.</summary>
-        public static float InfoCentre(IReadOnlyList<float> entries) => entries.Max() + Pitch(entries) * InfoAboveFirst;
+        /// <summary>Where the middle of the level info block goes: half way between the title and the entries.</summary>
+        /// <param name="titleBottom">The lower edge of the game's title, if it could be measured.</param>
+        public static float InfoCentre(IReadOnlyList<float> entries, float? titleBottom)
+        {
+            var first = entries.Max();
+            var pitch = Pitch(entries);
+            if (titleBottom == null || !CanBeTitle(titleBottom.Value, entries)) return first + pitch * UsualInfoAboveFirst;
+            return (titleBottom.Value + first + pitch / 2f) / 2f;
+        }
+
+        /// <summary>Is this a believable lower edge of the title above these entries?</summary>
+        public static bool CanBeTitle(float bottom, IReadOnlyList<float> entries)
+        {
+            var above = (bottom - entries.Max()) / Pitch(entries);
+            return above >= TitleAtLeast && above <= TitleAtMost;
+        }
+
+        /// <summary>The four texts of the block, by the names the game gave them and their groups.</summary>
+        public static bool IsLevelInfo(string group, string name)
+            => (group == "Level" || group == "Badges") && (name == "Label" || name == "Data");
 
         /// <summary>The highest the help may reach.</summary>
         /// <param name="infoStillBelow">The lower edge of the level info if it is still under the entries.</param>

@@ -83,6 +83,8 @@ namespace ExoddusMod.Plugin.Features
                 if (flyingObject != null && collider.transform.IsChildOf(flyingObject)) continue;
                 if (collider.GetComponentInParent<global::Character>() != null) continue;
                 if (collider.GetComponentInParent<global::FlyingMine>() != null) continue;
+                if (collider.GetComponentInParent<global::ChantSuppressor>() != null) continue;
+                if (collider.GetComponentInParent<global::MovementDetector>() != null) continue;
                 return collider.gameObject.name;
             }
             return null;

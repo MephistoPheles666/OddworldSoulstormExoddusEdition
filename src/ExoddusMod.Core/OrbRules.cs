@@ -9,10 +9,24 @@ namespace ExoddusMod.Core
     /// </summary>
     public static class OrbRules
     {
-        public const float ShotShare = 1f;           // one bullet of a slig or any other gun
         public const float BlastShare = 1f;          // one explosion that was not thrown: a mine, a barrel
         public const float FlameSeconds = 3f;        // of flamethrower, all together
         public const float BurningSeconds = 120f;    // how long it stays alight after a brewnade
+
+        public const int MagazinesOfGunfire = 2;     // it is made of steel
+        public const int UsualMagazine = 30;         // for a gun that does not say how much it holds
+
+        /// <summary>The share of one bullet, from the size of the magazine it came out of.</summary>
+        public static float ShotShare(int magazine)
+            => 1f / (MagazinesOfGunfire * (magazine > 0 ? magazine : UsualMagazine));
+
+        /// <summary>
+        /// May a solid or visible thing grouped with an orb count as part of it? What does is hidden when the orb is
+        /// destroyed, so anything big or far off (a floor, a lamp) rules the whole group out.
+        /// </summary>
+        /// <param name="away">How far its middle is from the orb.</param>
+        /// <param name="halfSize">Half of its largest measure.</param>
+        public static bool IsPartOfOrb(float away, float halfSize) => away <= 3f && halfSize <= 2f;
 
         private static readonly Dictionary<string, int> Needed = new Dictionary<string, int>
         {
@@ -40,7 +54,7 @@ namespace ExoddusMod.Core
     /// <summary>The harm one orb has taken so far.</summary>
     public sealed class OrbDamage
     {
-        private const float Whole = 0.999f;     // five fifths are not quite one in floating point
+        private const float Whole = 0.999f;     // sixty sixtieths are not quite one in floating point
 
         public float Total { get; private set; }
 

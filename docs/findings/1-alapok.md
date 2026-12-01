@@ -207,3 +207,16 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Checkpoint: `StoreState` jegyzi meg, `RestoreState` állítja vissza. A játék újraindítása után az orb visszatér (a mod nem ír a mentésbe).
 - **Biztonsági ellenőrzés megfogta:** `Chantelle.OnBeforeSave` 2642 metódussal osztott üres kód — nem hookolható.
 - **Játékban semmi sem igazolt.** Napló: `ORB found / struck / harmed / destroyed / set alight`.
+
+## 8. próba (`session-20261201-182439.log`) és javítások
+**Megrendelő:** a sima (szkenner nélküli) zapperen minden dobott tárgy átrepül; a szkenneres zappert a gépi sligek lövése is elpusztítja, de a szkennerei tovább lebegnek, és nincs eltűnési animáció (kérés: a repülő aknáé); 2 tárnyi lövés kelljen; a brewnade tüze nem követi a zappert, és alatta tüzet okoz (mudokonok sérülnek); a szint-infó túl közel a játék címéhez.
+
+- **Napló:** 5 `security_orb` (Chantelle), háromnál 0,00 modellméret; egy lövés pusztított; `FEATURE ERROR KeyboardPrompts: ArgumentNullException` (még üres felirat olvasása — javítva, a `PromptWords` is védve); a szint-infó keresése egyszer a betöltőképernyő "is brewing"/"level name" feliratait is elvitte.
+- **Sima zapper — az ok NEM igazolt.** Feltételezés (a megmaradt szkennerekből): a script az orb egyik részén ül, a saját collidere azon kívül esik, ezért a mod falnak nézte. **Javítás:** `WholeOf` (a teljes orb), ebből méret/közép/falteszt/elrejtés; a szkennerek nem számítanak falnak; minimum sugár 0,9. Új napló: `ORB found` (felépítés, colliderek), `ORB miss ... passed by / blocked by`, `ORB left alone` (Greeteré). Ha még mindig átrepül, ezekből látszik az ok.
+- **Biztonság (átnézéskor, telepítés előtt):** a teljes-orb keresés első változata a nagy elemeket kihagyta a méretellenőrzésből, így egy padlót is tartalmazó csoportot is elrejthetett volna. Most bármely nagy vagy távoli mesh/szilárd collider kizárja a csoportot (`OrbRules.IsPartOfOrb`, tesztelve).
+- **Szkennerek:** a 2,5 egységen belüli `MovementDetector`/`ScannerLaser` objektumok kikapcsolnak, checkpointtal visszajönnek. Napló: `ORB ... scanner ... switched off / left on`.
+- **Robbanás és tűz:** `EffectCopy` — a repülő akna effektjének, illetve a brew-tűznek csak a látványa (szkript, collider, rigidbody nélkül). A tűz minden képkockában követi az orbot.
+- **Brewnade:** az orbon nem törik el a játék módján (az szórná szét az égő brew-t); a mod kiveszi a világból, a törés látványát mutatja, és számolja.
+- **Lövés:** 2 tár (`sligOwner.equippedGun.clipSettings.shotsPerReload`, ismeretlennél 30); egy lövedék egyszer számít. (Az eredeti "egy lövés elég" helyett.)
+- **Menü:** a szint-infó név alapján (`Level|Badges / Label|Data`), a helye a címkép alja és az első menüpont között félúton; ha a címkép nem mérhető, 2,65 sorköz. Napló: `HELP title picture`.
+- **Játékban semmi sem igazolt.**

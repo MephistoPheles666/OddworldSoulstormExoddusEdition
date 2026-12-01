@@ -28,7 +28,9 @@ namespace ExoddusMod.Plugin.Features
                 var known = Changed.TryGetValue(key, out var record);
                 if (!known && text.textInfo != null && text.textInfo.characterCount == 0) continue;   // not written yet
 
-                var current = text.text;
+                string current;
+                try { current = text.text; }
+                catch (Il2CppInterop.Runtime.Il2CppException) { continue; }   // nothing put in it yet
                 if (current == null) continue;
                 var games = known && current == record.Ours ? record.Games : current;
                 var wanted = Toggles.OneTap ? PromptWording.OneTap(games) : games;

@@ -623,7 +623,7 @@ Check(!ForegroundAim.Active(true, true, false));
         Check(Math.Abs(pitch - 0.037f * scale) < 0.002f, $"pitch at {scale}");
         var helpTop = MenuLayout.HelpTop(entries, null);
         Check(helpTop < entries.Min() - pitch * 0.5f, $"help below the last entry at {scale}");
-        var info = MenuLayout.InfoCentre(entries);
+        var info = MenuLayout.InfoCentre(entries, null);
         Check(info > entries.Max() + pitch, $"info above the first entry at {scale}");
         Check(info > helpTop + pitch * 4);
         // if the info block cannot be moved, the help ends under it instead
@@ -669,13 +669,12 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!OrbRules.BreaksOnIt("Rock") && !OrbRules.BreaksOnIt("StickyFizzyPow"));   // bounces; sticks
     Check(OrbRules.SetsItOnFire("Brewnade") && !OrbRules.SetsItOnFire("FizzyPop"));
 }
-// OrbRules_DifferentExplosivesAddUp_AndOneShotOrOtherBlastIsEnough
+// OrbRules_DifferentExplosivesAddUp_AndOneOtherBlastIsEnough
 {
     var orb = new OrbDamage();
     Check(!orb.Add(OrbRules.ShareOf("FizzyPow")));       // half
     Check(!orb.Add(OrbRules.ShareOf("FizzyPop")));       // and a quarter
     Check(orb.Add(OrbRules.ShareOf("Brewnade")));        // and a third: more than the whole
-    Check(new OrbDamage().Add(OrbRules.ShotShare));
     Check(new OrbDamage().Add(OrbRules.BlastShare));
 }
 // OrbRules_ThreeSecondsOfFlameAllTogether
@@ -697,6 +696,50 @@ Check(!ForegroundAim.Active(true, true, false));
     }
     Check(destroyedAt > 4f, "not before the second spray");
     Check(burned > 2.9f && burned < 3.1f, $"burned {burned}");
+}
+
+// OrbRules_SteelTakesTwoMagazinesOfGunfire
+{
+    foreach (var magazine in new[] { 5, 12, 30, 50 })
+    {
+        var orb = new OrbDamage();
+        for (var shot = 1; shot < magazine * 2; shot++)
+            Check(!orb.Add(OrbRules.ShotShare(magazine)), $"magazine {magazine}: shot {shot}");
+        Check(orb.Add(OrbRules.ShotShare(magazine)), $"magazine {magazine}: the last of two");
+    }
+    Check(OrbRules.ShotShare(0) == OrbRules.ShotShare(OrbRules.UsualMagazine));    // a gun that tells nothing
+}
+// MainMenu_TheLevelInfoStandsHalfWayBetweenTheTitleAndTheEntries
+{
+    var entries = new[] { 0.551f, 0.514f, 0.477f, 0.440f, 0.403f, 0.366f, 0.329f, 0.292f };
+    var pitch = MenuLayout.Pitch(entries);
+    var topOfEntries = entries.Max() + pitch / 2;
+    // the title ends at 0.728 on the owner's screen; the block is two lines, about 0.045 tall
+    var middle = MenuLayout.InfoCentre(entries, 0.728f);
+    Check(Math.Abs(middle - (0.728f + topOfEntries) / 2) < 0.001f, $"middle {middle}");
+    Check(middle + 0.025f < 0.728f && middle - 0.025f > topOfEntries);
+    // the title moves, the block follows
+    Check(MenuLayout.InfoCentre(entries, 0.75f) > middle);
+    // no title found, or something that cannot be it: the usual distance, which is the same on this screen
+    Check(Math.Abs(MenuLayout.InfoCentre(entries, null) - middle) < 0.004f);
+    Check(MenuLayout.InfoCentre(entries, 0.99f) == MenuLayout.InfoCentre(entries, null));
+    Check(MenuLayout.InfoCentre(entries, 0.56f) == MenuLayout.InfoCentre(entries, null));
+}
+// MainMenu_TheLevelInfoIsKnownByName_NotByWhatElseStandsThere
+{
+    foreach (var (group, name) in new[] { ("Level", "Label"), ("Level", "Data"), ("Badges", "Label"), ("Badges", "Data") })
+        Check(MenuLayout.IsLevelInfo(group, name), group + "/" + name);
+    Check(!MenuLayout.IsLevelInfo("text", "is brewing"));     // the loading screen's, taken along by mistake once
+    Check(!MenuLayout.IsLevelInfo("text", "level name"));
+    Check(!MenuLayout.IsLevelInfo("Level", "Title"));
+}
+
+// OrbRules_NothingBigOrFarOffIsTakenForPartOfAnOrb_SoThatNoFloorVanishesWithIt
+{
+    Check(OrbRules.IsPartOfOrb(away: 0.4f, halfSize: 0.8f));       // its body
+    Check(OrbRules.IsPartOfOrb(away: 2f, halfSize: 0.3f));         // a knob, a small holder
+    Check(!OrbRules.IsPartOfOrb(away: 0.5f, halfSize: 6f));        // a floor, even right under it
+    Check(!OrbRules.IsPartOfOrb(away: 5f, halfSize: 0.3f));        // a lamp across the room
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");

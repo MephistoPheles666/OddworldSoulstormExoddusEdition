@@ -2,8 +2,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using ExoddusMod.Core;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ExoddusMod.Plugin.Features
 {
@@ -41,6 +43,7 @@ namespace ExoddusMod.Plugin.Features
             public int Looks;
             public Plan? Plan;
             public readonly List<Moved> Info = new List<Moved>();
+            public string TitleNoted;
         }
 
         private static readonly Dictionary<int, Menu> Menus = new Dictionary<int, Menu>();
@@ -88,7 +91,7 @@ namespace ExoddusMod.Plugin.Features
                     if (TryMeasure(moved.Text, out var middle, out _)) heights.Add(middle.y);
                 if (heights.Count > 0)
                 {
-                    var step = MenuLayout.InfoCentre(entries) - (heights.Max() + heights.Min()) / 2f;
+                    var step = MenuLayout.InfoCentre(entries, TitleBottom(menu, entries)) - (heights.Max() + heights.Min()) / 2f;
                     if (Mathf.Abs(step) > 0.002f)
                         foreach (var moved in menu.Info) Raise(moved, step);
                 }
@@ -115,11 +118,19 @@ namespace ExoddusMod.Plugin.Features
             }
         }
 
-        // Two captions and their values at the least; anything less is not the block.
+        // Known by name, wherever it stands: other texts can be under the menu for a moment, the loading screen's
+        // for example, and must not be taken along.
         private static void FindInfo(Menu menu, List<float> entries)
         {
-            var found = TextsUnderMenu(entries).ToList();
-            if (found.Count >= 2 && found.Count <= 8)
+            var found = new List<(TMP_Text Text, Vector2 Middle, Vector2 Edges)>();
+            foreach (var text in Object.FindObjectsOfType<TMP_Text>())
+            {
+                var parent = text.transform.parent;
+                if (parent == null || !MenuLayout.IsLevelInfo(parent.name, text.gameObject.name)) continue;
+                if (TryMeasure(text, out var middle, out var edges)) found.Add((text, middle, edges));
+            }
+
+            if (found.Count >= 2)
             {
                 menu.Info.Clear();
                 foreach (var item in found) menu.Info.Add(new Moved { Text = item.Text });
@@ -127,8 +138,42 @@ namespace ExoddusMod.Plugin.Features
             }
             else if (menu.Looks == LogAfter)
             {
-                Probe.Note($"HELP level info not found ({found.Count} texts under the menu): {Describe(found)}");
+                var under = TextsUnderMenu(entries).ToList();
+                Probe.Note($"HELP level info not found; texts under the menu: {Describe(under)}");
             }
+        }
+
+        // The title is a picture above the entries, on their side of the screen. Of the wide pictures there, the one
+        // whose lower edge is a believable distance above the first entry, taking the lowest.
+        private static float? TitleBottom(Menu menu, List<float> entries)
+        {
+            float? bottom = null;
+            var name = "";
+            var corners = new Il2CppStructArray<Vector3>(4);
+            foreach (var picture in Object.FindObjectsOfType<Image>())
+            {
+                var canvas = picture.GetComponentInParent<Canvas>();
+                if (canvas == null || !picture.enabled || picture.sprite == null) continue;
+                var camera = CameraOf(canvas);
+                picture.rectTransform.GetWorldCorners(corners);
+                var low = RectTransformUtility.WorldToScreenPoint(camera, corners[0]);
+                var high = RectTransformUtility.WorldToScreenPoint(camera, corners[2]);
+                var width = (high.x - low.x) / Screen.width;
+                var middle = (high.x + low.x) / 2f / Screen.width;
+                var edge = low.y / Screen.height;
+                if (width < 0.12f || width > 0.6f || middle > 0.45f || !MenuLayout.CanBeTitle(edge, entries)) continue;
+                if (bottom != null && edge >= bottom.Value) continue;
+                bottom = edge;
+                name = picture.gameObject.name + "/" + picture.sprite.name;
+            }
+
+            var noted = bottom == null ? "not found" : string.Format(CultureInfo.InvariantCulture, "{0} ends at {1:F3}", name, bottom.Value);
+            if (menu.TitleNoted != noted)
+            {
+                menu.TitleNoted = noted;
+                Probe.Note($"HELP title picture: {noted}");
+            }
+            return bottom;
         }
 
         private static float? LowestUnderMenu(List<float> entries)

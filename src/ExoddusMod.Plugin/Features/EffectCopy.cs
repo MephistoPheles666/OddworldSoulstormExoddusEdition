@@ -1,0 +1,63 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+namespace ExoddusMod.Plugin.Features
+{
+    /// <summary>
+    /// A copy of one of the game's effects with nothing but its looks: particles, meshes and lights. Everything that
+    /// could harm, burn, push or be saved (scripts, colliders, bodies) is taken off before the copy ever wakes up.
+    /// </summary>
+    internal static class EffectCopy
+    {
+        public static GameObject Make(GameObject prefab, Vector3 at, bool keepGoing, string what)
+        {
+            if (prefab == null) return null;
+
+            // Made under a switched-off holder, so that none of its scripts runs before they are removed.
+            var holder = new GameObject("ExoddusEffectHolder");
+            holder.SetActive(false);
+            var copy = Object.Instantiate(prefab, holder.transform);
+
+            var removed = new List<string>();
+            // Twice: a part another part depends on can only go once that one is gone.
+            for (var pass = 0; pass < 2; pass++)
+            {
+                foreach (var part in copy.GetComponentsInChildren<Component>(true).Reverse())
+                {
+                    if (part == null || IsLooks(part)) continue;
+                    if (pass == 0) removed.Add(part.GetIl2CppType().Name);
+                    Object.DestroyImmediate(part);
+                }
+            }
+
+            copy.transform.SetParent(null, false);
+            copy.transform.position = at;
+            Object.Destroy(holder);
+            copy.name = "ExoddusMod " + what;
+            foreach (var child in copy.GetComponentsInChildren<Transform>(true)) child.gameObject.SetActive(true);
+
+            var systems = copy.GetComponentsInChildren<ParticleSystem>(true);
+            foreach (var system in systems)
+            {
+                if (keepGoing)
+                {
+                    var main = system.main;
+                    main.loop = true;
+                }
+                var emission = system.emission;
+                emission.enabled = true;
+                system.Play(true);
+            }
+
+            Probe.Note($"EFFECT {what} copied from {prefab.name}: {systems.Length} particle systems; left out: " +
+                       string.Join(", ", removed.Distinct()));
+            return copy;
+        }
+
+        private static bool IsLooks(Component part)
+            => part.TryCast<Transform>() != null || part.TryCast<ParticleSystem>() != null
+               || part.TryCast<ParticleSystemRenderer>() != null || part.TryCast<MeshFilter>() != null
+               || part.TryCast<MeshRenderer>() != null || part.TryCast<Light>() != null;
+    }
+}
