@@ -9,7 +9,8 @@ namespace ExoddusMod.Core
     /// </summary>
     public static class MeshShape
     {
-        public const float ThrownSize = 0.15f;      // the flying thing has a size of its own
+        public const float ThrownSize = 0.06f;      // the flying thing has a size of its own
+        public const float ShotSize = 0.02f;        // a bullet is hardly more than a point
         private const float Thinnest = 0.05f;       // half of the thickness a flat piece is given
 
         /// <returns>Where the flight first touches the piece and which way its surface faces there; null if it

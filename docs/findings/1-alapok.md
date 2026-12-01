@@ -264,3 +264,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - **Hang:** `pickup.audioEvents.PlayBreak` + a brewnade-robbanás `Explosion.soundEffect`-je, külön hangforrás-objektumról.
 - **Ragacs:** a sligeknél a karakter saját shaderje rajzolja (`BrewableCharacter`, `_Brew*`). Ha a célnak van `BrewableCharacter`-e, a játék vonja be; különben az anyagmásolatok zöldek és fényesek (`BrewGoo`). A korábbi ismétlődő fröccsenés-másolat törölve. Hogy a zapper shaderje mely tulajdonságokat ismeri, csak futáskor derül ki (napló: `GOO shader ...`).
 - **Játékban nem igazolt.**
+
+## 14. próba (`session-20261201-201243.log`)
+**Megrendelő:** a Greeter jól működik, a kontaktpont még közelebb mehetne; a zapper ragadós tárgyai most olyan messze vannak, mint a Greeternél régen; a hangok, a brew+flare és a checkpoint-lemosás jó; a Greeter fénysugaráról a tárgyak "falként" pattannak le; F7 alatt a zapperek és Greeterek ne legyenek vakok (rázzanak, de ne sebezzenek, sem Abe-et, sem a gömböt); a lövések találati pontja is közelebb.
+
+- **Fénysugár, ok (napló):** a Greeter hálói között van egy `Cube 3,00 x 3,00 x 0,37` lap — a fénysugár —, amelyet a mod szilárd testrésznek vett (a játék saját testéhez, 0,4 sugarú, 3 magas kapszulához képest). **Javítás:** `OrbRules.IsSolidPiece`: lapos vagy széles lap (második legnagyobb méret > 2,2, vagy a legkisebb < 15%), blob/árnyék/"code ref" nem szilárd. A naplóból vett méretekkel tesztelve.
+- **Közelebbi kontakt:** a dobott tárgy mérete 0,15 -> 0,06; a lövedéké 0,02. A zapperek is mesh-enkénti formát kapnak (a szkenner hálói és a fénylapok nélkül); a közepük és méretük az összes szilárd darabból. Napló: `ORB ... pieces`.
+- **F7, a játék kódjából:** a zapper `DoAlertZap` villámot, kamerarázást és villanást a sebzés kézbesítésétől függetlenül csinál; a sebzés a `Messenger.HandleMessage`-en, illetve a `ProximitySuppressor.OddUpdate`/`Greeter.ZapCharacter` útján az `Abe.ReceiveDamage`-en és a `PossessionJumpingBall.ReceiveDamage`-en át jut el. Az orbok többé nem vakok: amíg a zapper saját kódja fut, ezek a hívások elutasítva (csak a játékos saját F7-nél). A hátralökés (`m_PushbackSpeed`) megmarad. **Megszállt slig sokkolása nincs külön kezelve.**
+- **Játékban nem igazolt.**

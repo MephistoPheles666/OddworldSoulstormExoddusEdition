@@ -24,6 +24,21 @@ namespace ExoddusMod.Core
         /// <summary>What the game's own breaking would spill onto the floor below: on an orb it just vanishes.</summary>
         public static bool SwallowedByOrb(string item) => item == "BrewBottle" || item == "WaterBottle" || item == "Brewnade";
 
+        /// <summary>
+        /// Is a mesh of an orb or a Greeter a solid piece of it? Its light is a flat sheet (it once stopped throws like a
+        /// wall) and its shadow a flat blob; neither is struck.
+        /// </summary>
+        public static bool IsSolidPiece(string name, float x, float y, float z)
+        {
+            if (name.Contains("Blob") || name.Contains("Shadow") || name.Contains("code ref")) return false;
+            var sizes = new[] { x, y, z };
+            System.Array.Sort(sizes);
+            var largest = sizes[2];
+            var middle = sizes[1];
+            var thinnest = sizes[0];
+            return largest > 0.05f && middle <= 2.2f && thinnest >= 0.15f * largest;
+        }
+
         public static bool PopsOnContact(string item) => item == "StunMine" || item == "StunMinePlus";
 
         public const int MagazinesOfGunfire = 2;     // it is made of steel

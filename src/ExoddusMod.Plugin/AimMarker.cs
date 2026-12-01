@@ -24,6 +24,7 @@ namespace ExoddusMod.Plugin
         // Late in the frame, so that the gunner's heading is set after the game has posed it.
         private void LateUpdate()
         {
+            ZapperProof.Reset();
             ZapperOrbs.Tick();
             ItemKeeper.Tick();
             Guard.Run("Gunner", () =>

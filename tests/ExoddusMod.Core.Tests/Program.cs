@@ -911,5 +911,25 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(inside != null && inside.Value.Normal.Length() > 0.9f);
 }
 
+// Shape_OnlySolidPiecesCount_NotTheLightOrTheShadow
+{
+    // the pieces of the owner's Greeters, as logged
+    Check(OrbRules.IsSolidPiece("Cube", 1.50f, 1.63f, 1.63f));                   // the orb
+    Check(OrbRules.IsSolidPiece("Greeters_Rig:geo_Greeter", 1.27f, 3.14f, 1.68f)); // the body
+    Check(OrbRules.IsSolidPiece("Cylinder", 0.26f, 0.29f, 0.27f));
+    Check(!OrbRules.IsSolidPiece("Cube", 3.00f, 3.00f, 0.37f));                  // the light sheet: it was a wall
+    Check(!OrbRules.IsSolidPiece("Cube", 3.00f, 2.95f, 0.77f));
+    Check(!OrbRules.IsSolidPiece("Cube", 0.10f, 3.00f, 3.00f));
+    Check(!OrbRules.IsSolidPiece("CheapBlob", 1.00f, 0.34f, 0.94f));             // the blob of a shadow
+    Check(!OrbRules.IsSolidPiece("Zapper [code ref, leave as first child]", 0f, 0f, 0f));
+    Check(MeshShape.ThrownSize <= 0.08f);                                        // contact where it is seen
+}
+// Sweep_AShotIsAPointAndMeetsTheSurfaceItself
+{
+    static System.Numerics.Vector3 V(float x, float y, float z) => new(x, y, z);
+    var shot = MeshShape.Meets(V(-5, 0, 0), V(5, 0, 0), V(0, 0, 0), V(0.5f, 1, 0.5f), MeshShape.ShotSize)!.Value;
+    Check(Math.Abs(shot.Entry.X - -(0.5f + MeshShape.ShotSize)) < 0.001f && MeshShape.ShotSize < MeshShape.ThrownSize);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

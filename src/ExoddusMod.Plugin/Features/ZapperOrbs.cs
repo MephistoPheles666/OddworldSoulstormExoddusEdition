@@ -20,6 +20,7 @@ namespace ExoddusMod.Plugin.Features
         private const float LongestFlightPerFrame = 30f;
         private const float LongestShotPerFrame = 100f;  // the fastest guns cover over thirty units in a frame
         private const float PopLasts = 3f;
+        private const float BulletReach = MeshShape.ShotSize - MeshShape.ThrownSize;   // a bullet is smaller than a throw
         private const float SoundLasts = 8f;
         private const float AtTheOrb = 0.5f;             // a bottle breaking this far outside an orb still broke on it
         private const float SmallestStep = 0.02f;
@@ -48,8 +49,10 @@ namespace ExoddusMod.Plugin.Features
                 new List<(Renderer[], float, bool)>();
             public Vector3? StruckAt3D;          // on a shaped part: the point of its surface last struck
             public Transform StruckMesh;
-            public Renderer[] Models => Parts[0].Models;
-            public float Radius => Parts[0].Radius;
+            public Renderer[] Models => Body;
+            public float Radius => BodyRadius;
+            public Renderer[] Body = new Renderer[0];     // every solid piece: its middle and size come from these
+            public float BodyRadius = 1f;
             public global::Greeter Greeter;     // set if the orb is a Greeter's: then the whole Greeter goes
             public OrbDamage Damage = new OrbDamage();
             public readonly FlameClock Flame = new FlameClock();
@@ -366,7 +369,7 @@ namespace ExoddusMod.Plugin.Features
                 var to = __instance.transform.position;
                 var length = (to - from).magnitude;
                 if (length <= 0f || length > LongestShotPerFrame) return;
-                var orb = FindHit(from, to, __instance.transform, 0f, out var impact, out var normal);
+                var orb = FindHit(from, to, __instance.transform, BulletReach, out var impact, out var normal);
                 if (orb == null) return;
 
                 var shooter = __instance.sligOwner;
@@ -850,7 +853,27 @@ namespace ExoddusMod.Plugin.Features
         private static Orb PlainOrb(global::ChantSuppressor script)
         {
             var orb = new Orb { It = script, Whole = WholeOf(script.transform) };
-            AddPart(orb, Meshes(orb.Whole));
+            // One shaped part for each solid mesh, so that a throw touches the orb where it is seen to.
+            foreach (var mesh in Meshes(orb.Whole).Where(mesh => IsSolid(mesh) && !OfAScanner(mesh)))
+                AddPart(orb, new[] { mesh }, shaped: true);
+            if (orb.Parts.Count == 0) AddPart(orb, Meshes(orb.Whole));
+            return Finished(orb);
+        }
+
+        private static bool IsSolid(Renderer mesh)
+        {
+            var size = mesh.bounds.size;
+            return OrbRules.IsSolidPiece(mesh.gameObject.name, size.x, size.y, size.z);
+        }
+
+        // Its middle and size, from all its pieces together.
+        private static Orb Finished(Orb orb)
+        {
+            orb.Body = orb.Parts.SelectMany(part => part.Models).ToArray();
+            var size = 0f;
+            if (TryBounds(orb.Body, out var bounds))
+                size = Mathf.Max(bounds.extents.x, Mathf.Max(bounds.extents.y, bounds.extents.z));
+            orb.BodyRadius = Mathf.Max(SmallestOrbRadius, MineRules.HitRadius(size));
             return orb;
         }
 
@@ -865,9 +888,9 @@ namespace ExoddusMod.Plugin.Features
                 .Where(m => !m.transform.IsChildOf(script.transform) && (beam == null || !m.transform.IsChildOf(beam)))
                 .ToArray();
             // One shaped part for each mesh: a single ball around the whole body reached a metre or two past it.
-            foreach (var mesh in own.Concat(body)) AddPart(orb, new[] { mesh }, shaped: true);
+            foreach (var mesh in own.Concat(body).Where(IsSolid)) AddPart(orb, new[] { mesh }, shaped: true);
             if (orb.Parts.Count == 0) AddPart(orb, own);
-            return orb;
+            return Finished(orb);
         }
 
         private static void AddPart(Orb orb, Renderer[] models, bool shaped = false)
@@ -939,7 +962,14 @@ namespace ExoddusMod.Plugin.Features
                 "ORB found {0}: kind {1}{2}, script on {3}, whole {4}, at ({5:F1},{6:F1},{7:F1}), parts [{8}]",
                 Name(orb), orb.It.GetIl2CppType().Name, orb.Greeter == null ? "" : " of " + orb.Greeter.gameObject.name,
                 Path(orb.It.transform), orb.Whole.name, at.x, at.y, at.z, parts));
-            if (orb.Greeter == null) return;
+            if (orb.Greeter == null)
+            {
+                Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} pieces: {1}", Name(orb), string.Join(", ",
+                    orb.Parts.Where(part => part.Shaped).Take(30).Select(part => string.Format(CultureInfo.InvariantCulture,
+                        "{0} {1:F2}x{2:F2}x{3:F2}", part.Models[0].gameObject.name, part.Models[0].bounds.size.x,
+                        part.Models[0].bounds.size.y, part.Models[0].bounds.size.z)))));
+                return;
+            }
             var body = orb.Greeter.GetComponent<CharacterController>();
             Probe.Note(string.Format(CultureInfo.InvariantCulture, "ORB {0} pieces: {1}; the game's own body {2}",
                 orb.Greeter.gameObject.name,
@@ -972,7 +1002,8 @@ namespace ExoddusMod.Plugin.Features
             return any;
         }
 
-        private static Vector3 Centre(Orb orb) => CentreOf(orb, 0);
+        private static Vector3 Centre(Orb orb)
+            => TryBounds(orb.Body, out var bounds) ? bounds.center : orb.It.transform.position;
 
         private static Vector3 CentreOf(Orb orb, int part)
             => TryBounds(orb.Parts[part].Models, out var bounds) ? bounds.center : orb.It.transform.position;
