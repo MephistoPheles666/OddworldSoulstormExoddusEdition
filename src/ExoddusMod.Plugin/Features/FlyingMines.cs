@@ -204,8 +204,10 @@ namespace ExoddusMod.Plugin.Features
         }
 
         private const float NearTheView = 45f;
+        private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> FireParticles =
+            new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(256);
 
-        // Where flames are now: burning blobs, and playing particle effects of fire (by name).
+        // Only burning blobs and live visible world-flame particles count. Character/weapon effects are not ground fire.
         private static List<Vector3> FlamePlaces(List<(global::Explosive Mine, Vector3 Centre)> mines)
         {
             var places = new List<Vector3>();
@@ -218,16 +220,33 @@ namespace ExoddusMod.Plugin.Features
             foreach (var system in Object.FindObjectsOfType<ParticleSystem>())
             {
                 var name = system.gameObject.name;
-                if (!MineRules.IsFlameName(name) || !system.isPlaying) continue;
-                var at = system.transform.position;
-                foreach (var (mine, centre) in mines)
+                if (!MineRules.IsFlameName(name)) continue;
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                if (!MineRules.IsLiveWorldFlame(system.isPlaying, system.particleCount,
+                    renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy,
+                    system.GetComponentInParent<global::Character>() != null)) continue;
+                // The emitter can be offset from the visible fire. Test live particles, never its root transform.
+                var bounds = renderer.bounds;
+                if (!mines.Any(m => (bounds.ClosestPoint(m.Centre) - m.Centre).sqrMagnitude <= MineRules.FlameReach * MineRules.FlameReach)) continue;
+                var space = system.simulationSpace;
+                // The stripped build exposes no custom simulation transform; do not guess its coordinates.
+                if (space == ParticleSystemSimulationSpace.Custom) continue;
+                var frame = system.transform;
+                var count = system.GetParticles(FireParticles);
+                for (var i = 0; i < count; i++)
                 {
-                    var distance = (at - centre).magnitude;
-                    if (distance > 6f || system.transform.IsChildOf(mine.transform)) continue;
-                    if (Notes.ShouldLog("flame:" + name, Time.realtimeSinceStartup, out _))
-                        Probe.Note($"MINE {mine.gameObject.name}: flame effect {name} {distance:F1} away");
-                    places.Add(at);
-                    break;
+                    var particle = FireParticles[i];
+                    if (particle.remainingLifetime <= 0f || particle.startColor.a == 0) continue;
+                    var at = space == ParticleSystemSimulationSpace.World || frame == null
+                        ? particle.position : frame.TransformPoint(particle.position);
+                    foreach (var (mine, centre) in mines)
+                    {
+                        if (system.transform.IsChildOf(mine.transform) || !MineRules.FlamesReach((at - centre).magnitude)) continue;
+                        places.Add(at);
+                        if (Notes.ShouldLog("live-flame:" + name, Time.realtimeSinceStartup, out _))
+                            Probe.Note($"MINE {mine.gameObject.name}: live world flame {name}, particle distance={(at - centre).magnitude:F2}");
+                        break;
+                    }
                 }
             }
             return places;

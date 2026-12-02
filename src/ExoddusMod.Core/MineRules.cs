@@ -8,15 +8,18 @@ namespace ExoddusMod.Core
         public const float MaxRadius = 1.5f;
         public const float ObjectMargin = 0.25f;   // the flying object has a size of its own
 
-        public const float FlameReach = 2.2f;      // flames this near a mine set it off
+        public const float FlameReach = 0.6f;      // live flame particles must touch the body, not an emitter metres away
 
-        public static bool FlamesReach(float distance) => distance <= FlameReach;
+        public static bool FlamesReach(float distance) => distance >= 0f && distance <= FlameReach;
+
+        public static bool IsLiveWorldFlame(bool playing, int particles, bool visible, bool attachedToCharacter)
+            => playing && particles > 0 && visible && !attachedToCharacter;
 
         /// <summary>Is this the name of a flame (not of the mod's own copies, nor of putting one out)?</summary>
         public static bool IsFlameName(string name)
         {
             var low = name.ToLowerInvariant();
-            if (low.Contains("exoddusmod") || low.Contains("extinguish") || low.Contains("foam") || low.Contains("firefly"))
+            if (low.Contains("exoddusmod") || low.Contains("extinguish") || low.Contains("foam") || low.Contains("firefly") || low.Contains("muzzle"))
                 return false;
             return low.Contains("fire") || low.Contains("flame");
         }

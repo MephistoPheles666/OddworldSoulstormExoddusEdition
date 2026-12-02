@@ -420,3 +420,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A széles mesh-sáv legelőrébb álló felszínét eddig ajaknak tekintettük; ez az orr/felső pofarész vetületét is befoghatja. A felszínhez viszonyított kalibráció most a korábbi célhoz képest 0,040 m-rel lejjebb és 0,050 m-rel Abe felé mutat. A koponyát közelítő védőgömb középpontja magasabbra/hátrébb kerül, hogy az ajak előtti régió ne legyen tiltott. A kar-, csukló- és fogásvezérlés változatlan.
 - A célpont naplója most 3 tizedesre írja a helyi koordinátákat. Ez képi kalibráció; az új kontakt tényleges látványát még ellenőrizni kell a játékban.
 - Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, hook-kapu 106/0.
+
+
+## 33. Közelítéskor felrobbanó taposóaknák: túl tág tűzfelismerés (2026-12-02)
+
+- Tulajdonosi panasz: kézi deaktiválási távolság elérése előtt robbanás. A session-20261202-182352.log ismételt MINE detonate GPI_Mine_IED (1) by fire on the ground eseményeket mutat, előttük Fire/Fireball/SharpMuzzleFire effektusok középpontjának távolságával. Ez mod által indított robbanás; a konkrét Fire effektus tulajdonosát a régi napló nem rögzíti.
+- Kódellenőrzés: az aknák karakterközelségi triggerét a mod nem méretezi át. A FireWatch viszont az isPlaying és név alapján egy effektus rootját 2,2 méterig földi tűznek tekintette, élő részecskék, látható renderer és karakterhez tartozás ellenőrzése nélkül. Ez téves robbanást engedett.
+- Javítás: aktív látható renderer, pozitív részecskeszám, futó effektus, karakterhez nem tartozó hierarchia szükséges; muzzle nevű effektus kizárva. A tűz helye élő, nem átlátszó részecskék valós világpozíciója, nem az emitter transzformja. Kontaktküszöb 0,6 m, a láng ténylegesen az aknatesthez kell érjen. Égő blobok és közvetlen lángszóró/rakéta/lövedék/dobás útvonal megmarad.
+- A lekérdezés félmásodperces, közeli aknákra szűrt, 256 elemes újrahasznált pufferrel; nincs új képkockánkénti teljes keresés. A stripped API csak a legacy ParticleSystem.simulationSpace tulajdonságot tartalmazza; Custom koordinátájú rendszer kimarad, mivel a custom transzform nem érhető el.
+- Új regressziós ellenőrzések: üres/rejtett/leállított/karakterre szerelt effektus nem tűz, élő világ-láng igen; 1,5–2,2 méteres távolság nem kontakt. Core OK, Release 0 hiba / 0 figyelmeztetés, hook-kapu 106/0. A kézi deaktiválási megközelítés és valós földi tűz ismételt játékpróbája még szükséges.

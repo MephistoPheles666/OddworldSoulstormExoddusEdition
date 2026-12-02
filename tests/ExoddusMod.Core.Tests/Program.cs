@@ -1152,7 +1152,7 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(MineRules.IsFlameName("FX_Fire_Floor(Clone)") && MineRules.IsFlameName("Flame_Wave") && MineRules.IsFlameName("BurnableFire"));
     Check(!MineRules.IsFlameName("FX_Explosion_IED(Clone)") && !MineRules.IsFlameName("Foam") && !MineRules.IsFlameName("Firefly"));
     Check(!MineRules.IsFlameName("ExoddusMod orb fire") && !MineRules.IsFlameName("Extinguisher_Fire_Out"));
-    Check(MineRules.FlamesReach(1.5f) && !MineRules.FlamesReach(MineRules.FlameReach + 0.5f));
+    Check(MineRules.FlamesReach(0.5f) && !MineRules.FlamesReach(MineRules.FlameReach + 0.5f));
 }
 // Effects_FlashPartsAreLeftOutOfBursts
 {
@@ -1176,6 +1176,18 @@ Check(!ForegroundAim.Active(true, true, false));
         var b = GasWisp.Visibility(t+0.01f, 20f-t-0.01f, false);
         Check(a >= 0f && a <= 1f && Math.Abs(a-b) < 0.035f);
     }
+}
+
+// A playing empty/hidden weapon effect must not make approaching a disarmable mine lethal.
+{
+    Check(!MineRules.IsLiveWorldFlame(true, 0, true, false));
+    Check(!MineRules.IsLiveWorldFlame(true, 20, false, false));
+    Check(!MineRules.IsLiveWorldFlame(true, 20, true, true));
+    Check(!MineRules.IsLiveWorldFlame(false, 20, true, false));
+    Check(MineRules.IsLiveWorldFlame(true, 20, true, false));
+    Check(!MineRules.IsFlameName("SharpMuzzleFire"));
+    Check(!MineRules.FlamesReach(1.5f) && !MineRules.FlamesReach(2.2f));
+    Check(MineRules.FlamesReach(0.25f));
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
