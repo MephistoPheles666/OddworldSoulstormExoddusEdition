@@ -87,8 +87,8 @@ namespace ExoddusMod.Plugin.Features
         }
 
         private Vector3 Forward => _abe.GetFlatDirection().normalized;
-        private Vector3 Mouth => _head.position + Forward * 0.12f + Vector3.up * 0.08f;
-        private Vector3 Wrist => Mouth + Forward * (_bottleHeight * 0.55f) - Vector3.up * (_bottleHeight * 0.33f);
+        private Vector3 Mouth => _head.position + Forward * 0.26f + Vector3.up * 0.08f;
+        private Vector3 Wrist => Mouth + Forward * (_bottleHeight * 0.55f + 0.04f) - Vector3.up * (_bottleHeight * 0.33f);
 
         // Invoked after the game's OnAnimatorIK, within Unity's IK pass, so the animator actually solves the arm.
         public void ApplyIK(global::Character character, int layer, float seconds)

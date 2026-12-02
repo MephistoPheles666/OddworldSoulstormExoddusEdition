@@ -82,10 +82,10 @@ namespace ExoddusMod.Plugin.Features
                 Probe.Note(string.Format(CultureInfo.InvariantCulture,
                     "POSSESS Abe depth {0:F1}; visible=[{1}] of {2} sligs loaded", abe.Depth, string.Join(", ", names), found.Count));
 
-                var targets = PossessionMode.AutoTargets(abe.Depth, candidates, visible);
+                var targets = PossessionMode.AutoTargets(abe.Depth, candidates, visible, HasManualTarget(camera, abe.Depth));
                 if (targets.Count == 0)
                 {
-                    if (visible.Count > 0) Probe.Note("POSSESS manual: a slig in Abe's lane is on screen");
+                    if (visible.Count > 0) Probe.Note("POSSESS manual: an on-screen target can be reached normally");
                     return;
                 }
 
@@ -101,6 +101,25 @@ namespace ExoddusMod.Plugin.Features
                 _startPosition = __instance.transform.position;
                 Attempt.Start(ordered);
             });
+        }
+
+        private static bool HasManualTarget(Camera camera, float abeDepth)
+        {
+            if (BrewFart.ManualCloudVisible(camera)) return true;
+            bool InLane(Vector3 position)
+            {
+                var point = See(camera, position);
+                return point.Depth > 0f && point.X >= 0f && point.X <= 1f && point.Y >= 0f && point.Y <= 1f
+                    && !PossessionMode.IsOffLane(abeDepth, point.Depth);
+            }
+            foreach (var slig in Object.FindObjectsOfType<global::FlyingSlig>())
+                if (slig.isActiveAndEnabled && InLane(Centre(slig))) return true;
+            foreach (var chi in Object.FindObjectsOfType<global::ChiSwitch>())
+                if (chi.isActiveAndEnabled && chi.CanActivate() && InLane(chi.Target)) return true;
+            foreach (var trigger in Object.FindObjectsOfType<global::TriggerZone>())
+                if (trigger.isActiveAndEnabled && trigger.triggeredByPossessionOrb
+                    && !(trigger.triggerOnlyOnce && trigger.triggered) && InLane(trigger.Target)) return true;
+            return false;
         }
 
         // Runs just before the ball searches around itself.

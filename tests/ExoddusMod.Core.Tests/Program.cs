@@ -18,7 +18,7 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     gas.Advance(1f);
     Check(!gas.FinishDrink());
     Check(!gas.Possess());
-    gas.Advance(0.5f);
+    gas.Advance(BrewFartCycle.DrinkSeconds);
     Check(gas.FinishDrink());
     Check(!gas.FinishDrink());
     Check(gas.ReleaseCloud());
@@ -29,12 +29,12 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(!gas.Detonate());
     Check(!gas.Busy);
     Check(gas.Drink(true, 1));
-    gas.Advance(2f); gas.FinishDrink(); gas.ReleaseCloud();
+    gas.Advance(BrewFartCycle.DrinkSeconds); gas.FinishDrink(); gas.ReleaseCloud();
     gas.Advance(BrewFartCycle.WaitingSeconds);
     Check(gas.Expired && !gas.Possess());
     gas.Reset();
     Check(!gas.Detonate());
-    gas.Drink(true, 1); gas.Advance(2f); gas.FinishDrink(); gas.ReleaseCloud(); gas.Possess();
+    gas.Drink(true, 1); gas.Advance(BrewFartCycle.DrinkSeconds); gas.FinishDrink(); gas.ReleaseCloud(); gas.Possess();
     gas.Advance(-10f);
     Check(gas.Elapsed == 0f);
     gas.Advance(BrewFartCycle.ControlSeconds);
@@ -64,13 +64,37 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(reversed.X > 0f); // no instant direction snap
     var coast = a.Step(System.Numerics.Vector2.Zero, 1f / 60f);
     Check(coast.X > 0f && coast.X < reversed.X);
-    for (var i = 0; i < 180; i++) a.Step(System.Numerics.Vector2.Zero, 1f / 60f);
+    for (var i = 0; i < 360; i++) a.Step(System.Numerics.Vector2.Zero, 1f / 60f);
     Check(a.Velocity == System.Numerics.Vector2.Zero);
     for (var i = 0; i < 120; i++) b.Step(System.Numerics.Vector2.One, 1f / 60f);
     Check(b.Velocity.Length() <= 1.00001f);
     b.Reset(); Check(b.Velocity == System.Numerics.Vector2.Zero);
     Check(GasMotion.DrinkLift(0f) == 0f && GasMotion.DrinkLift(0.7f) == 1f);
     Check(GasMotion.DrinkLift(BrewFartCycle.DrinkSeconds) == 0f);
+}
+
+// Possessing is latched. Neither releasing the original chant nor tapping detonates the cloud.
+{
+    var hold = new GasDetonationHold();
+    Check(!hold.Step(true, 2f));
+    Check(!hold.Step(false, 0.01f));
+    Check(!hold.Step(true, 0.4f));
+    Check(!hold.Step(false, 0.01f));
+    Check(!hold.Step(true, 0.4f));
+    Check(hold.Step(true, 0.41f));
+    Check(!hold.Step(true, 10f));
+    hold.Reset();
+    Check(!hold.Step(true, 10f));
+    Check(!hold.Step(false, 0f));
+    Check(hold.Step(true, GasDetonationHold.Seconds));
+}
+
+// Any visible manual foreground target (gas, Chi object, etc.) prevents a background auto-jump.
+{
+    var background = new[] { new ScreenPoint(0.5f, 0.5f, 35f) };
+    var order = new[] { 0 };
+    Check(PossessionMode.AutoTargets(10f, background, order).Count == 1);
+    Check(PossessionMode.AutoTargets(10f, background, order, manualTargetPresent: true).Count == 0);
 }
 
 // CallGate_PassesFirstNThenThrottles

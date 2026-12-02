@@ -17,7 +17,7 @@ namespace ExoddusMod.Core
         /// ball as usual) as soon as one visible slig is in it.
         /// </summary>
         public static IReadOnlyList<int> AutoTargets(float abeDepth, IReadOnlyList<ScreenPoint> sligs,
-            IReadOnlyList<int> visibleOrder)
-            => visibleOrder.All(i => IsOffLane(abeDepth, sligs[i].Depth)) ? visibleOrder : Array.Empty<int>();
+            IReadOnlyList<int> visibleOrder, bool manualTargetPresent = false)
+            => !manualTargetPresent && visibleOrder.All(i => IsOffLane(abeDepth, sligs[i].Depth)) ? visibleOrder : Array.Empty<int>();
     }
 }

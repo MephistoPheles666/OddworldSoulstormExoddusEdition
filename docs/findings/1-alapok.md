@@ -352,3 +352,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A saját generált textúra kikerült. Natív füstbomba-részecskék vizuális másolata, saját másolt anyagok zöldre színezve. Erőforrások explicit takarítása minden kilépési ágon.
 - Exponenciálisan simított mozgás, fékezés és irányváltás; enyhe vizuális lebegés, a natív ütközés/robbanásközpont eltolása nélkül.
 - Fordítás 0 hiba/figyelmeztetés, Core-tesztek OK, Python 10/10, megosztottkód-kapu 103 célpont, 0 veszélyes. **Játékban még nem tesztelt javítás.** Külön ellenőrizendő a kéz/palack pozíció, a szürcsölés hallhatósága/hangzása, a ténylegesen választott füstprefab és a mozgás érzete.
+
+## 25. Kézi gázmegszállás, kis áttetsző gáz és palackfogyasztás
+
+- Tulajdonosi teszt: nagy, fekete/füstszerű felhő; merev mozgás; új kérés a hagyományos kézi megszállás és új, hosszú lenyomásra robbanás. Fizzy Pop-effekt kell, az ivás hosszabb és kijjebb legyen; egy palackot fogyasszon.
+- session-20261202-162034.log: a korábbi forrásválasztás PFX_Smoke mellé BottlePieces-t is másolt. A tág füstbomba-tartalék miatt szilánk-effekt is bekerült. Ez a tartalék megszűnt; steam/vapour/mist elsőbbség, csak szigorúan gáz-/füsttextúrájú emitter. A fekete színt a forrás szorzott RGB-je/sötét anyaga is megtarthatta; ezért fehér RGB-s natív textúramaszk és átlátszó unlit zöld anyag váltja fel.
+- A pozitív palackdarabszám hibája bizonyított: InventoryManager.RemoveFromInventory pozitív deltánál AddToInventory-t hív. Javítva -1-re, előtte/utána ellenőrzéssel; a Release DLL IL-kódjában is ellenőrizve.
+- A felhő tényleges kézi gömbkontaktusra vehető át. Kántálás felengedése nem robbant; új 0,8 s tartás igen. A felhő és más kézi előtéri célpontok megakadályozzák a háttérslig automatikus kiválasztását.
+- Ivás 2,4 s, kijjebb tett célpont; kisebb, sokkal alacsonyabb alfájú egy emitteres gáz; lassabb gyorsulás/fékezés és folytonos függőleges mozgás; eredeti Fizzy Pop-robbanás.
+- Core OK, Python 10/10, fordítás 0 hiba/figyelmeztetés, natív kapu 103/0. Játékban még nem tesztelt javítás; a látvány/input és a Pop prefab működése csak játékban igazolható.

@@ -7,7 +7,7 @@ namespace ExoddusMod.Core
     /// <summary>One consumed bottle produces one cloud. Reset never counts as a detonation.</summary>
     public sealed class BrewFartCycle
     {
-        public const float DrinkSeconds = 1.4f;
+        public const float DrinkSeconds = 2.4f;
         public const float WaitingSeconds = 20f;
         public const float ControlSeconds = 30f;
         public BrewFartPhase Phase { get; private set; }

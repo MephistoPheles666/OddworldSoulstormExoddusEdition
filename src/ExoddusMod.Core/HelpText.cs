@@ -40,7 +40,7 @@ namespace ExoddusMod.Core
             bool keys = false, bool orbs = false, bool items = false, bool gas = false, string drinkKey = "F1")
         {
             var lines = new List<HelpLine>();
-            if (gas) lines.Add(new HelpLine(drinkKey, "Drink Brew; hold Chant to fly gas, release: boom"));
+            if (gas) lines.Add(new HelpLine(drinkKey, "Drink Brew; orb into gas, hold Chant: boom"));
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
             if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
             lines.Add(new HelpLine("F4", $"Show mod info: {OnOff(status.Hud)}"));
@@ -55,7 +55,7 @@ namespace ExoddusMod.Core
             if (orbs) lines.Add(new HelpLine("ZAPPER ORBS", "Explosives, flames, brew + flare, your slig"));
             if (auto)
             {
-                lines.Add(new HelpLine("CHANT", "Possess the nearest visible slig"));
+                lines.Add(new HelpLine("CHANT", "Steer orb; auto: background sligs only"));
                 lines.Add(new HelpLine("RMB / S+RMB", "Distant slig: aim aside / near platform"));
             }
             if (keys) lines.Add(new HelpLine("PROMPTS", "Keyboard keys while you use the keyboard"));

@@ -10,14 +10,14 @@ using Object = UnityEngine.Object;
 namespace ExoddusMod.Plugin.Features
 {
     /// <summary>A bottle of brew makes one possessable cloud. The native possession ball supplies movement,
-    /// collision and camera tracking; only its target search and appearance are replaced for this one flight.</summary>
+    /// collision and camera tracking after the manually steered orb touches the cloud.</summary>
     internal static class BrewFart
     {
         private const string Feature = "PossessableBrewFarts";
         private static readonly BrewFartCycle Cycle = new BrewFartCycle();
         private static ConfigEntry<KeyCode> _drinkKey;
         private static global::Abe _abe;
-        private static global::PossessionJumpingBall _ball;
+        private static global::PossessionJumpingBall _ball, _manualBall;
         private static GameObject _cloud;
         private static BrewGasLook _gasLook;
         private static BrewDrink _drink;
@@ -25,7 +25,8 @@ namespace ExoddusMod.Plugin.Features
         private static readonly List<(Renderer Item, bool Enabled)> Hidden = new List<(Renderer, bool)>();
         private static readonly List<(Light Item, bool Enabled)> Lights = new List<(Light, bool)>();
         private static Vector3 _at;
-        private static int _takeFrame;
+        private static readonly GasDetonationHold Detonation = new GasDetonationHold();
+        private static Vector3 _manualLast;
         private static bool _installed;
         private static int _chantAction = -1;
 
@@ -34,7 +35,7 @@ namespace ExoddusMod.Plugin.Features
 
         public static void Bind(ConfigFile config)
             => _drinkKey = config.Bind("BrewFarts", "DrinkKey", KeyCode.F1,
-                "Drink one Brew bottle to produce a possessable gas cloud. Hold Chant to steer; release to explode.");
+                "Drink one Brew bottle to produce a possessable gas cloud. Steer the possession orb into the cloud; hold Chant again to explode.");
 
         public static void Install(Harmony harmony)
         {
@@ -116,7 +117,12 @@ namespace ExoddusMod.Plugin.Features
                 if (Cycle.Elapsed < BrewFartCycle.DrinkSeconds) return;
                 var manager = global::InventoryManager.Instance;
                 if (manager.GetPickUpNumber(global::ItemID.BrewBottle) < 1) { Reset(); return; }
-                manager.RemoveFromInventory(global::ItemID.BrewBottle, 1, false);
+                var before = manager.GetPickUpNumber(global::ItemID.BrewBottle);
+                // Despite its name, RemoveFromInventory expects a SIGNED delta (positive routes to AddToInventory).
+                manager.RemoveFromInventory(global::ItemID.BrewBottle, -1, false);
+                var after = manager.GetPickUpNumber(global::ItemID.BrewBottle);
+                Probe.Note($"BREWFART Brew consumed: {before} -> {after}");
+                if (after != before - 1) throw new InvalidOperationException("Brew count did not decrease by one");
                 Cycle.FinishDrink();
                 StopDrink();
                 abe.SetState(global::JAWStateMachine.SMStates.AbeGamespeakFart, false, false);
@@ -159,7 +165,7 @@ namespace ExoddusMod.Plugin.Features
                 _gasLook = BrewGasLook.Make(_at);
                 _cloud = _gasLook.Root;
                 Cycle.ReleaseCloud();
-                Probe.Note("BREWFART cloud ready: hold Chant to possess it");
+                Probe.Note("BREWFART cloud ready: steer the possession orb into it");
             }
             catch (Exception e)
             {
@@ -169,52 +175,84 @@ namespace ExoddusMod.Plugin.Features
             }
         }
 
+        internal static bool ManualCloudVisible(Camera camera)
+        {
+            if (Cycle.Phase != BrewFartPhase.Waiting || Cycle.Expired || _cloud == null || camera == null) return false;
+            var seen = camera.WorldToViewportPoint(_at);
+            return seen.z > 0f && seen.x >= 0f && seen.x <= 1f && seen.y >= 0f && seen.y <= 1f;
+        }
+
         private static void BeforeBallStarts(global::PossessionJumpingBall __instance, global::Character fromCharacter)
         {
-            if (fromCharacter != _abe || _cloud == null || !Cycle.Possess()) return;
-            _ball = __instance;
-            _takeFrame = Time.frameCount;
-            Motion.Reset();
+            if (Cycle.Phase != BrewFartPhase.Waiting || _cloud == null || fromCharacter != _abe) return;
+            _manualBall = __instance;
         }
 
         private static void AfterBallStarts(global::PossessionJumpingBall __instance)
         {
-            if (!UsingBall || __instance != _ball) return;
-            Guard.Run(Feature, () =>
+            if (__instance == _manualBall) _manualLast = __instance.transform.position;
+        }
+
+        // The ball reaches the cloud through normal manual movement. Until contact, all native slig/Chi searches run.
+        private static bool TryTakeCloud(global::PossessionJumpingBall ball)
+        {
+            if (ball != _manualBall || Cycle.Phase != BrewFartPhase.Waiting || _cloud == null) return false;
+            var from = _manualLast;
+            var to = ball.transform.position;
+            _manualLast = to;
+            if (ball.activationDelay > 0f || ball.characterHit != null || ball.possessableHit != null || Cycle.Expired) return false;
+            var delta = to - from;
+            if (delta.sqrMagnitude > 25f) return false; // a teleport is not manual flight through the cloud
+            var t = delta.sqrMagnitude < 0.00001f ? 1f : Mathf.Clamp01(Vector3.Dot(_at - from, delta) / delta.sqrMagnitude);
+            if (Vector3.Distance(from + delta * t, _at) > 0.45f || !Cycle.Possess()) return false;
+            _ball = ball;
+            _manualBall = null;
+            Detonation.Reset();
+            Motion.Reset();
+            _at = ball.transform.position;
+            foreach (var renderer in ball.GetComponentsInChildren<Renderer>(true))
             {
-                _ball.Teleport(_at, _ball.transform.rotation, true, false, true);
-                Physics.SyncTransforms();
-                foreach (var renderer in _ball.GetComponentsInChildren<Renderer>(true))
-                {
-                    Hidden.Add((renderer, renderer.enabled));
-                    renderer.enabled = false;
-                }
-                foreach (var light in _ball.GetComponentsInChildren<Light>(true))
-                {
-                    Lights.Add((light, light.enabled));
-                    light.enabled = false;
-                }
-                Probe.Note("BREWFART possessed: native ball movement, no slig target search");
-            });
+                Hidden.Add((renderer, renderer.enabled));
+                renderer.enabled = false;
+            }
+            foreach (var light in ball.GetComponentsInChildren<Light>(true))
+            {
+                Lights.Add((light, light.enabled));
+                light.enabled = false;
+            }
+            Probe.Note("BREWFART manually possessed on orb contact; release Chant, then hold again to explode");
+            return true;
         }
 
         private static bool BeforeBallMoves(global::PossessionJumpingBall __instance)
         {
-            if (!UsingBall || __instance != _ball) return true;
+            if (!UsingBall)
+            {
+                if (__instance != _manualBall || Cycle.Phase != BrewFartPhase.Waiting) return true;
+                var took = false;
+                Guard.Run(Feature, () => { if (!Paused()) took = TryTakeCloud(__instance); });
+                if (!took) return true;
+            }
+            if (__instance != _ball) return true;
             try
             {
                 if (Paused()) return false;
                 if (_chantAction < 0) _chantAction = Rewired.ReInput.mapping.GetActionId("Chant");
                 if (_chantAction < 0) throw new InvalidOperationException("Chant action not found");
                 var held = global::OddInput.player.GetButton(_chantAction);
-                if (Time.frameCount > _takeFrame + 1 && (!held || Cycle.Expired || global::OddInput.Cached.PossessionBall.Cancel))
-                { Detonate(); return false; }
+                if (Cycle.Expired) { Reset(); return false; }
+                if (Detonation.Step(held, Time.deltaTime)) { Detonate(); return false; }
                 var raw = global::OddInput.Cached.PossessionBall.Move;
                 var eased = Motion.Step(new System.Numerics.Vector2(raw.x, raw.y), Time.deltaTime);
                 global::OddInput.Cached.PossessionBall.Move = new Vector2(eased.X, eased.Y);
                 try
                 {
-                    __instance.UpdateSelfMotionDelta();
+                    __instance.UpdateSelfMotionDelta(); // retain native path changes and navigation zones
+                    var tangent = __instance.m_PathController.GetFlatDirection(false);
+                    var camera = Camera.main;
+                    if (camera != null && Vector3.Dot(tangent, camera.transform.right) < 0f) tangent = -tangent;
+                    // Free vertical flight, with eased velocity, rather than inheriting the orb's axial speed gates.
+                    __instance.SetSelfMotionDelta((tangent * eased.X + Vector3.up * eased.Y) * (3.2f * Time.deltaTime));
                     __instance.HandleTouchingBoundaries();
                 }
                 finally { global::OddInput.Cached.PossessionBall.Move = raw; }
@@ -230,6 +268,7 @@ namespace ExoddusMod.Plugin.Features
 
         private static void BeforeBallExits(global::PossessionJumpingBall __instance)
         {
+            if (__instance == _manualBall) _manualBall = null;
             if (__instance == _ball) Guard.Run(Feature, () => Clear(false));
         }
 
@@ -259,6 +298,8 @@ namespace ExoddusMod.Plugin.Features
             var ball = _ball;
             _ball = null;
             Cycle.Reset();
+            _manualBall = null;
+            Detonation.Reset();
             RestoreBall();
             StopDrink();
             _gasLook?.Dispose();
@@ -298,7 +339,7 @@ namespace ExoddusMod.Plugin.Features
         private static void SpawnBlast(Vector3 at, GameObject source)
         {
             var manager = global::InventoryManager.Instance;
-            var item = manager.GetItemDefinitionByItemID(global::ItemID.FizzyPow);
+            var item = manager.GetItemDefinitionByItemID(global::ItemID.FizzyPop);
             var pickup = item == null || item.prefab == null ? null : item.prefab.GetComponentInChildren<global::ThrowablePickup>(true);
             var prefab = pickup == null ? null : pickup.spawnPrefabOnBreak;
             if (prefab == null)
@@ -306,10 +347,7 @@ namespace ExoddusMod.Plugin.Features
                 var explosive = item == null || item.prefab == null ? null : item.prefab.GetComponentInChildren<global::Explosive>(true);
                 prefab = explosive == null ? null : explosive.m_cExplosionEffectPrefab;
             }
-            if (prefab == null)
-                foreach (var mine in Object.FindObjectsOfType<global::FlyingMine>())
-                    if (mine.m_cExplosionEffectPrefab != null) { prefab = mine.m_cExplosionEffectPrefab; break; }
-            if (prefab == null) throw new InvalidOperationException("No native explosion prefab available");
+            if (prefab == null) throw new InvalidOperationException("No Fizzy Pop explosion prefab available");
             var holder = new GameObject("Exoddus gas blast holder");
             holder.SetActive(false);
             GameObject effect = null;
@@ -322,8 +360,7 @@ namespace ExoddusMod.Plugin.Features
                 blast.exploded = false;
                 blast.isPooled = false;
                 if (blast.particleSystems == null) blast.particleSystems = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ParticleSystem>(blast.GetComponentsInChildren<ParticleSystem>(true).ToArray());
-                blast.radius = 4f;
-                blast.damage = Math.Max(100, blast.damage);
+                // Keep the Fizzy Pop prefab's own radius, damage, particles and sound.
                 blast.numberOfBlobs = 0;
                 blast.addBrewToGrid = 0;
                 blast.igniteBrewGrid = false;

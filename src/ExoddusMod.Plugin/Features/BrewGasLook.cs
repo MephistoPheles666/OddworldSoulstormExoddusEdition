@@ -6,90 +6,128 @@ using Object = UnityEngine.Object;
 
 namespace ExoddusMod.Plugin.Features
 {
-    /// <summary>Visual-only copies of the game's smoke, retaining its textures, shaders and particle animation.</summary>
+    /// <summary>A small unlit gas wisp: native steam/smoke texture animation, with its darkness removed from RGB.</summary>
     internal sealed class BrewGasLook : IDisposable
     {
         public GameObject Root { get; private set; }
         private readonly List<Material> _materials = new List<Material>();
+        private readonly List<Texture2D> _textures = new List<Texture2D>();
 
         public static BrewGasLook Make(Vector3 position)
         {
-            var look = new BrewGasLook { Root = new GameObject("Exoddus brew smoke cloud") };
+            var look = new BrewGasLook { Root = new GameObject("Exoddus brew gas") };
             look.Root.transform.position = position;
             try
             {
-                var manager = global::InventoryManager.Instance;
-                var item = manager.GetItemDefinitionByItemID(global::ItemID.SmokeScreenKnockout)
-                    ?? manager.GetItemDefinitionByItemID(global::ItemID.SmokeScreen);
-                var pickup = item == null || item.prefab == null ? null : item.prefab.GetComponentInChildren<global::ThrowablePickup>(true);
-                var prefab = pickup == null ? null : pickup.spawnPrefabOnBreak;
-                var candidates = prefab == null ? Array.Empty<ParticleSystem>() : prefab.GetComponentsInChildren<ParticleSystem>(true).ToArray();
-                // Resources includes unloaded-from-scene prefabs already resident in memory. Search only on creation.
-                if (!candidates.Any(p => Score(p, true) > 0))
-                    candidates = Resources.FindObjectsOfTypeAll<ParticleSystem>().Where(p => Score(p, false) > 0).ToArray();
-                var selected = candidates.Where(p => Score(p, prefab != null) > 0)
-                    .OrderByDescending(p => Score(p, prefab != null))
-                    .Where(p => p.GetComponentsInChildren<ParticleSystem>(true).Length == 1).Take(3).ToArray();
-                if (selected.Length == 0) throw new InvalidOperationException("No native smoke particles found");
-                foreach (var original in selected)
-                {
-                    var copy = EffectCopy.Make(original.gameObject, position, true, "brew smoke", 0.35f);
-                    copy.transform.SetParent(look.Root.transform, true);
-                    foreach (var system in copy.GetComponentsInChildren<ParticleSystem>(true))
-                    {
-                        system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                        var main = system.main;
-                        main.loop = true;
-                        main.startLifetime = 0.85f;
-                        main.startSpeedMultiplier *= 0.12f;
-                        main.startColor = new Color(0.52f, 0.78f, 0.24f, 0.65f);
-                        main.maxParticles = 48;
-                        var emission = system.emission;
-                        emission.SetBursts(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ParticleSystem.Burst>(0));
-                        emission.enabled = true;
-                        emission.rateOverTime = 32f;
-                        var renderer = system.GetComponent<ParticleSystemRenderer>();
-                        if (renderer != null)
-                        {
-                            renderer.maxParticleSize = 0.18f;
-                            var materials = renderer.sharedMaterials.ToArray();
-                            for (var i = 0; i < materials.Length; i++)
-                            {
-                                if (materials[i] == null) continue;
-                                var tint = new Material(materials[i]);
-                                look._materials.Add(tint);
-                                // Retain original alpha and all animated smoke textures.
-                                foreach (var property in new[] { "_TintColor", "_Color", "_BaseColor" })
-                                    if (tint.HasProperty(property))
-                                    {
-                                        var old = tint.GetColor(property);
-                                        tint.SetColor(property, new Color(old.r * 0.65f, old.g * 0.9f, old.b * 0.35f, old.a));
-                                    }
-                                materials[i] = tint;
-                            }
-                            renderer.sharedMaterials = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material>(materials);
-                        }
-                        system.Simulate(0.6f, true, true, true);
-                        system.Play(true);
-                    }
-                    Probe.Note($"BREWFART native smoke source: {original.gameObject.name}");
-                }
+                // Prefer a resident steam/vapour/mist asset. Never accept arbitrary particles such as BottlePieces.
+                var original = Resources.FindObjectsOfTypeAll<ParticleSystem>()
+                    .Where(p => Score(p) > 0 && p.GetComponentsInChildren<ParticleSystem>(true).Length == 1)
+                    .OrderByDescending(Score).FirstOrDefault();
+                if (original == null) throw new InvalidOperationException("No native steam/gas/smoke texture available");
+                var sourceRenderer = original.GetComponent<ParticleSystemRenderer>();
+                var image = ImageOf(sourceRenderer.sharedMaterial);
+                var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+                if (shader == null) throw new InvalidOperationException("No unlit transparent shader available");
+                var copy = EffectCopy.Make(original.gameObject, position, true, "brew vapour", 0.18f);
+                copy.transform.SetParent(look.Root.transform, true);
+                copy.transform.localScale = Vector3.one * 0.2f;
+                var system = copy.GetComponent<ParticleSystem>();
+                system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = system.main;
+                main.loop = true;
+                main.startLifetime = 1.1f;
+                main.startSpeed = 0.08f;
+                main.startSize = 0.65f;
+                main.startColor = new Color(0.65f, 1f, 0.28f, 0.1f);
+                main.maxParticles = 24;
+                var colours = system.colorOverLifetime;
+                colours.enabled = false; // original black smoke gradients must not multiply the green back to black
+                var shape = system.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.scale = Vector3.one * 0.2f;
+                var emission = system.emission;
+                emission.SetBursts(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ParticleSystem.Burst>(0));
+                emission.enabled = true;
+                emission.rateOverTime = 14f;
+                var renderer = system.GetComponent<ParticleSystemRenderer>();
+                renderer.renderMode = ParticleSystemRenderMode.Billboard;
+                renderer.maxParticleSize = 0.055f;
+                var material = new Material(shader);
+                look._materials.Add(material);
+                var mask = look.WhiteMask(image);
+                material.mainTexture = mask;
+                if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
+                if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", Color.white);
+                renderer.sharedMaterial = material;
+                system.Simulate(0.6f, true, true, true);
+                system.Play(true);
+                Probe.Note($"BREWFART vapour source={original.name}, texture={image.name}, shader={shader.name}; one small translucent emitter");
                 return look;
             }
             catch { look.Dispose(); throw; }
         }
 
-        private static int Score(ParticleSystem system, bool fromSmokeBomb)
+        private static Texture ImageOf(Material material)
+        {
+            if (material == null) return null;
+            foreach (var name in new[] { "_MainTex", "_BaseMap", "_BaseColorMap", "_DiffuseTex" })
+                if (material.HasProperty(name))
+                {
+                    var texture = material.GetTexture(name);
+                    if (texture != null) return texture;
+                }
+            return null;
+        }
+
+        private static int Score(ParticleSystem system)
         {
             if (system == null) return 0;
-            var name = system.gameObject.name.ToLowerInvariant();
-            if (name.Contains("exoddus") || new[] { "flash", "fire", "flame", "spark", "glow", "distort", "debris" }.Any(name.Contains)) return 0;
-            if (name.Contains("smoke") || name.Contains("gas") || name.Contains("cloud")) return 10;
+            for (var parent = system.transform; parent != null; parent = parent.parent)
+                if (parent.name.IndexOf("Exoddus", StringComparison.OrdinalIgnoreCase) >= 0) return 0;
+            var name = system.name.ToLowerInvariant();
+            if (new[] { "bottle", "piece", "flash", "fire", "flame", "spark", "glow", "distort", "debris", "dust", "blood" }.Any(name.Contains)) return 0;
             var material = system.GetComponent<ParticleSystemRenderer>()?.sharedMaterial;
-            var image = material != null && material.HasProperty("_MainTex") ? material.GetTexture("_MainTex") : null;
-            var texture = image == null ? "" : image.name.ToLowerInvariant();
-            if (texture.Contains("smoke") || texture.Contains("cloud") || texture.Contains("gas")) return 8;
-            return fromSmokeBomb ? 1 : 0;
+            var image = ImageOf(material);
+            if (image == null) return 0;
+            var title = name + " " + image.name.ToLowerInvariant();
+            if (title.Contains("steam") || title.Contains("vapour") || title.Contains("vapor") || title.Contains("mist")) return 100;
+            if (title.Contains("gas")) return 60;
+            if (title.Contains("smoke")) return 20;
+            return 0;
+        }
+
+        // Read a downsampled native texture once on cloud creation. Preserve its opacity/flipbook, use white RGB.
+        // Black pixels with alpha are a smoke colour, not an instruction to render black gas.
+        private Texture2D WhiteMask(Texture original)
+        {
+            var width = Math.Min(256, original.width);
+            var height = Math.Min(256, original.height);
+            var previous = RenderTexture.active;
+            var temporary = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            var readable = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            _textures.Add(readable);
+            try
+            {
+                Graphics.Blit(original, temporary);
+                RenderTexture.active = temporary;
+                readable.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                readable.Apply();
+                var pixels = readable.GetPixels();
+                var lowAlpha = 1f; var highAlpha = 0f;
+                foreach (var pixel in pixels) { lowAlpha = Mathf.Min(lowAlpha, pixel.a); highAlpha = Mathf.Max(highAlpha, pixel.a); }
+                var alphaMask = highAlpha > 0.02f && (highAlpha - lowAlpha > 0.05f || highAlpha < 0.95f);
+                var border = (pixels[0].grayscale + pixels[width - 1].grayscale
+                    + pixels[(height - 1) * width].grayscale + pixels[pixels.Length - 1].grayscale) * 0.25f;
+                for (var i = 0; i < pixels.Length; i++)
+                {
+                    var opacity = alphaMask ? pixels[i].a : border > 0.5f ? 1f - pixels[i].grayscale : pixels[i].grayscale;
+                    pixels[i] = new Color(1f, 1f, 1f, Mathf.Clamp01(opacity));
+                }
+                readable.SetPixels(pixels, 0);
+                readable.Apply();
+                return readable;
+            }
+            finally { RenderTexture.active = previous; RenderTexture.ReleaseTemporary(temporary); }
         }
 
         public void Dispose()
@@ -97,7 +135,8 @@ namespace ExoddusMod.Plugin.Features
             if (Root != null) Object.Destroy(Root);
             Root = null;
             foreach (var material in _materials) if (material != null) Object.Destroy(material);
-            _materials.Clear();
+            foreach (var texture in _textures) if (texture != null) Object.Destroy(texture);
+            _materials.Clear(); _textures.Clear();
         }
     }
 }

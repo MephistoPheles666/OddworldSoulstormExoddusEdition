@@ -80,7 +80,7 @@ namespace ExoddusMod.Plugin
             var keys = Feature(harmony, "KeyboardPrompts", "Tooltips show keyboard keys while you use the keyboard.",
                 KeyboardPromptIcons.Install);
 
-            var gas = Feature(harmony, "PossessableBrewFarts", "Drink Brew, possess its green gas cloud and release Chant to detonate it.", BrewFart.Install);
+            var gas = Feature(harmony, "PossessableBrewFarts", "Drink Brew, steer the orb into its gas cloud and hold Chant again to detonate it.", BrewFart.Install);
 
             // The help lists only what is really running, with the state the switches are in now.
             MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs, items, gas, BrewFart.DrinkKey);
