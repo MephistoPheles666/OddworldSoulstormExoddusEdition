@@ -467,3 +467,22 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Nevetés: a natív sharedassets4.assets AnimationClip-adatok olvasása szerint Abe_fart SoundEvent Play_Abe_Farts 0,204464 s-nál indul; Abe_crouch_laugh SoundEvent Play_vox_abe_laugh 0-nál. A SoundAndParticleAnimEvent az AbeAudioPostEvent / AudioWrapper utat is használja, tehát a régi SpeakLaugh-only szűrés nem fogta az animációs ismétlést.
 - Az új nevetési ütemezés a natív Abe_fart klip végén következő nevetéshez képest 1 s-mal korábbi, legalább 0,22 s-mal a fingási állapot kezdete utáni. Ha a klip nem érhető el, naplózott 1,35 s hossz-fallback lép életbe. Az eredeti későbbi nevetés AudioWrapper útvonalát csak az adott Abe hierarchiáján, rövid ablakban szűri; a saját egyszeri indítást átengedi. Más szereplő és későbbi normál nevetés változatlan.
 - Ellenőrzés: Core OK (1 s-os előrehozás és rövid klip alsó korlát), Release 0 hiba / 0 figyelmeztetés, hook-kapu 109/0. Játékbeli időzítés még ellenőrizendő.
+
+
+## 38. Abe mozgásának csak olvasó megfigyelése (2026-12-02)
+
+### Ugrás ellenőrzése
+
+- Tulajdonosi visszajelzés: az ugrás furának érződik, de az eltérés és az F1-hez való kapcsolata nem biztos. Külön kérés: kerüljön mozgás-/ugrásfigyelő a modba.
+- A legfrissebb vizsgált session-20261202-205248.log nem tartalmaz ugrásindítási vagy ugrásív-adatokat; a meglévő próbák nem figyelnek minden játékeseményt. Nem volt FEATURE ERROR, és F10 gyorsítási kapcsolás sem szerepel ebben a naplóban. Ez nem igazolja és nem zárja ki a mozgáshibát.
+- Kódaudit: nincs Abe DoJump/JumpExecute/DynamicJump/CanJump hook, sem ugrásbemenet-írás. A felhő mozgásfelülírása a saját megszállt gömbre korlátozott, a slig rögzítése csak az adott sligre. Az ivás csont-/IK-/aim rétegkezelést végez, de csak a Drinking állapotban; a legutóbbi módosítás a nevetés ütemezése és rövid hangszűrése volt. Közvetett animációs mellékhatás játékbeli mérés nélkül nem zárható ki. Nem módosítottunk találomra ugrási paramétereket.
+- Új MovementWatch: LateUpdate-ben, új natív hook nélkül olvassa Abe világpozícióját, OnGround/ECurrentState állapotát, az aktuálisan hozzárendelt Rewired Jump bemenetet (held/down), a Space nyers állapotát, az animátor állapotazonosítóját/idejét/átmenetét/sebességét, képkockaidőket, timeScale/F10 értéket és a Brew-fázist. Nem ír vissza a játékosba, bemenetbe, animátorba vagy fizikába.
+- MOVE sorok: input- és állapotváltás, elrugaszkodás, leszállás; repülés közben legfeljebb kb. 7/s, földi haladás közben 2/s időzített minta, plusz események. Üresjáratban nincs időzített pozíciós napló. A világpozícióból számított sebesség megfigyelt elmozdulás, nem a natív fizikai sebességmező. Ugrásonként maximális magasság, vízszintes távolság és valós idő; teleport/betöltés/szünet/megszállás után új mérési szakasz. A 100 ms-os vagy hosszabb képkockák legfeljebb másodpercenként külön jelzést kapnak.
+- Kapcsoló: BepInEx/config/local.exoddusmod.cfg [Diagnostics] AbeMovement=true, alapból bekapcsolva. Hiba esetén csak a megfigyelő áll le az adott sessionben.
+- Ellenőrzés: Core OK (ív, sebesség, elrugaszkodás/leszállás, teleport-nullázás, üresjárati és időzített naplóritkítás), 12 Python-teszt OK, Release 0 hiba/figyelmeztetés, natív kapu továbbra is 109 célpont / 0 veszélyes. A játék zárva volt; mentés- és korábbi DLL-mentés 20261202-225519, telepített DLL-ek bájtonként megegyeznek a Release kimenettel. A MOVE adatok tényleges játékbeli gyűjtése még tulajdonosi játékpróbát igényel.
+
+### This guy stinks keresése
+
+- A korábbi összefűzött felismerés után további 162 eredeti jelölt egyenkénti helyi felismerése; külön a passzív/követési/Wait/fartresponse/Smells Brew környezet 264 mintája. A három szagos jelöltből 0,8x és 1,2x hangmagasság-/sebességváltozat is készült a meglévő eszközökkel, új letöltés/feltöltés nélkül.
+- A 561691110 jelölt új változatában a felismerő Ah, this day's tough szöveget adott, tehát továbbra sincs bizonyított egyezés. A 682815619 médián It smells like farts over here, a 473295480 médián I hate this smell szerepel a felismerő szerint; ezek nem a kért pontos sor. A 767625478 csoportfelvétel egy másik, hosszabb unalom/szag párbeszéd.
+- A kért pontos hang továbbra sincs azonosítva, ezért a korábban elvetett sóhaj és a nem ellenőrzött jelöltek lejátszása tiltva marad.

@@ -1230,5 +1230,32 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(GasLaughTiming.Start(0.5f) >= 0.22f);
 }
 
+// Movement diagnostics measure a real arc, ignore teleports, and stay quiet while idle.
+{
+    var trace = new MovementTrace();
+    MovementFrame F(double t, float x, float y, bool ground, bool held = false, bool pressed = false, int state = 0)
+        => new(t, new System.Numerics.Vector3(x,y,0), state, ground, held, pressed, 0.1f, 0.1f);
+    Check(trace.Step(F(0,0,0,true)) == MovementEvent.Start);
+    Check(trace.Step(F(0.1,0,0,true,true,true)).HasFlag(MovementEvent.Input));
+    Check(trace.Step(F(0.2,0.5f,1,true,true)) == MovementEvent.None);
+    Check(trace.Step(F(0.3,1,2,false,true,false,1)).HasFlag(MovementEvent.Takeoff));
+    trace.Step(F(0.4,1.5f,3,false));
+    Check(Math.Abs(trace.Height - 2f) < 0.001f);
+    Check(Math.Abs(trace.Velocity.X - 5f) < 0.001f && Math.Abs(trace.Velocity.Y - 10f) < 0.001f);
+    var landing = trace.Step(F(0.6,2,1,true));
+    Check(landing.HasFlag(MovementEvent.Landing));
+    Check(Math.Abs(trace.Distance - 1.5f) < 0.001f && Math.Abs(trace.AirSeconds - 0.4) < 0.001);
+    Check(trace.Step(F(0.7,100,20,false)) == MovementEvent.Discontinuity);
+    Check(trace.Height == 0f && trace.AirSeconds == 0 && trace.Velocity == System.Numerics.Vector3.Zero);
+    trace.Reset(); trace.Step(F(0,0,0,true));
+    Check(trace.Step(F(0.1,0,0,true)) == MovementEvent.None);
+    Check(trace.Step(F(10,0,0,true)) == MovementEvent.SlowFrame);
+    trace.Reset(); trace.Step(F(0,0,0,true));
+    var lines = 0;
+    for (var i=1;i<=600;i++)
+        if(trace.Step(new MovementFrame(i/60.0,new System.Numerics.Vector3(i/60f,0,0),0,true,false,false,1f/60,1f/60)) != MovementEvent.None) lines++;
+    Check(lines <= 20);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

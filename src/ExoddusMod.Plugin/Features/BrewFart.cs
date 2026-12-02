@@ -35,6 +35,7 @@ namespace ExoddusMod.Plugin.Features
         private static global::Abe _laughActor;
         private static float _laughTime, _laughAt, _laughSuppressUntil;
 
+        internal static string DiagnosticState => Cycle.Phase.ToString();
         internal static bool UsingBall => _ball != null && Cycle.Phase == BrewFartPhase.Controlled;
         internal static string DrinkKey => _drinkKey == null ? "F1" : _drinkKey.Value.ToString().ToUpperInvariant();
 

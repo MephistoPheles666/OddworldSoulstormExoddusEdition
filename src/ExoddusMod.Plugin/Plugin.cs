@@ -23,6 +23,7 @@ namespace ExoddusMod.Plugin
             Probe.Attach(Log, session);
             Toggles.Bind(Config);
             BrewFart.Bind(Config);
+            MovementWatch.Bind(Config);
             InstallFeatures();
             InstallProbes(folder);
             InstallTestKeys();
