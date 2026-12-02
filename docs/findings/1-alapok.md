@@ -404,3 +404,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A felhő geometriai skálája 1,35-ről 1,50-re nőtt. Saját életkora külön fut a megszállási fázis idejétől: 0,45 s smoothstep fade-in; megszállás nélkül az utolsó 0,9 s smoothstep fade-out. Megszálláskor a megjelenési idő nem indul újra; robbanás/reset továbbra is közvetlen eltávolítás.
 - A felhő megjelenése után 0,15 s múlva SpeakLaugh indul, ha Abe még a fingási állapotban van. A natív SpeakLaugh ugyanazon fingás későbbi eseményéből nem duplázódik; az egyéb nevetés változatlan. Az esemény Play_vox_abe_laugh, natív kódból ellenőrizve.
 - Ellenőrzés: Core OK (áttűnés végpontok, tartomány és folytonosság, megszállási eset), Release 0 hiba / 0 figyelmeztetés, hook-kapu 106 célpont / 0 veszélyes megosztás. A kinézet és a hallható időzítés még játékpróbát igényel.
+
+
+## 31. Ivás végpózának finomítása és további felhőméret (2026-12-02)
+
+- Tulajdonosi visszajelzés: továbbra is látható rés az üveg és Abe szája között. A session-20261202-181336.log 0,034–0,059 m maradékot igazol a korlátozott analitikus megoldás után.
+- Az egyszer számolt végpózt kis helyi forgatási lépésekkel finomítjuk (4/2/1/0,5 fok, legfeljebb 4 kör lépésenként), ugyanazon 135/145/95 fokos korlátok mellett. A cél a tényleges modellnyílás és szájcél távolságának csökkentése, fejbe lógási büntetéssel. A teljes emelési út végső ellenőrzése romló fejközeli ütközésnél elveti a finomítást. Ez kizárólag egyszer, iváskezdéskor fut, nem képkockánként; a fogás és a palack összetartozása változatlan.
+- Felhőskála 1,50-ről 1,68-ra (+12%), a képernyőméret-korlát hozzáigazítva. Az alfa és áttűnés változatlan.
+- Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, hook-kapu 106/0. A tényleges új illesztési hiba és a kinézet játékpróbával igazolandó.

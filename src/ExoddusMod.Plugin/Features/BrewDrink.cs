@@ -295,10 +295,61 @@ namespace ExoddusMod.Plugin.Features
                         foreach (var bone in new[] { _shoulder, _elbow, _hand }) _sipArm[bone] = bone.localRotation;
                     }
                 if (_sipArm.Count != 3) throw new InvalidOperationException("No bounded drinking arm pose found");
+                RefineSipPose();
+                foreach (var bone in new[] { _shoulder, _elbow, _hand }) bone.localRotation = _sipArm[bone];
+                bestMouthError = Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), Mouth);
+                bestPenetration = PathHeadPenetration(_sipArm[_shoulder], _sipArm[_elbow], _sipArm[_hand]);
                 Probe.Note($"BREWFART sip keyframe: elbow={bestBend:F1} degrees, wrist deviation={bestWrist:F1}, mouth error={bestMouthError:F3}, head clearance deficit={bestPenetration:F3}; ranked bounded FK path");
             }
             finally { foreach (var bone in new[] { _shoulder, _elbow, _hand }) bone.localRotation = _rest[bone]; }
         }
+        // Once per drink: remove the residual caused by clamping the analytic wrist solution.
+        // The bottle and fingers stay rigidly attached; only bounded joint keyframes change.
+        private void RefineSipPose()
+        {
+            var joints = new[] { _shoulder, _elbow, _hand };
+            var limits = new[] { 135f, 145f, 95f };
+            foreach (var bone in joints) bone.localRotation = _sipArm[bone];
+            var original = joints.Select(b => b.localRotation).ToArray();
+            float Cost()
+            {
+                var centre = _head.TransformPoint(_headGuardCentre);
+                var penetration = Mathf.Max(0f, Mathf.Max(
+                    _headGuardRadius + 0.004f - Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), centre), Mathf.Max(
+                    _headGuardRadius + 0.01f - Vector3.Distance(_bottle.transform.TransformPoint(_neckPoint), centre),
+                    _headGuardRadius + _bodyRadius - Vector3.Distance(_bottle.transform.TransformPoint(_bodyCentre), centre))));
+                return penetration * 1000000f + Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), Mouth) * 20000f;
+            }
+            var baselinePath = PathHeadPenetration(original[0], original[1], original[2]);
+            var score = Cost();
+            foreach (var step in new[] { 4f, 2f, 1f, 0.5f })
+                for (var pass = 0; pass < 4; pass++)
+                {
+                    var changed = false;
+                    for (var joint = 0; joint < joints.Length; joint++)
+                    {
+                        var bone = joints[joint];
+                        var start = bone.localRotation;
+                        var bestRotation = start;
+                        foreach (var axis in new[] { Vector3.right, Vector3.up, Vector3.forward })
+                            foreach (var sign in new[] { -1f, 1f })
+                            {
+                                bone.localRotation = Quaternion.RotateTowards(_rest[bone], start * Quaternion.AngleAxis(step * sign, axis), limits[joint]);
+                                var candidate = Cost();
+                                if (candidate + 0.001f < score) { score = candidate; bestRotation = bone.localRotation; changed = true; }
+                            }
+                        bone.localRotation = bestRotation;
+                    }
+                    if (!changed) break;
+                }
+            var refined = joints.Select(b => b.localRotation).ToArray();
+            var path = PathHeadPenetration(refined[0], refined[1], refined[2]);
+            if (path <= baselinePath + 0.001f)
+                for (var j = 0; j < joints.Length; j++) _sipArm[joints[j]] = refined[j];
+            else
+                for (var j = 0; j < joints.Length; j++) joints[j].localRotation = original[j];
+        }
+
         private float PathHeadPenetration(Quaternion upper, Quaternion lower, Quaternion wrist)
         {
             var centre = _head.TransformPoint(_headGuardCentre);

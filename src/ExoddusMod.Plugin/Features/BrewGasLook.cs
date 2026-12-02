@@ -43,7 +43,7 @@ namespace ExoddusMod.Plugin.Features
                 emission.enabled = false;
                 var renderer = system.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Billboard;
-                renderer.maxParticleSize = 0.045f;
+                renderer.maxParticleSize = 0.05f;
                 var material = new Material(shader);
                 look._materials.Add(material);
                 var mask = look.WhiteMask(image);

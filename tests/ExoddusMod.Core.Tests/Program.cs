@@ -106,8 +106,8 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
         foreach (var t in new[] { 0f, 0.5f, 3f, 30f, 1000f })
         {
             var a = GasWisp.At(i, t);
-            Check(Math.Abs(a.Position.X) <= 0.136f && Math.Abs(a.Position.Y) <= 0.084f && Math.Abs(a.Position.Z) <= 0.054f);
-            Check(a.Size >= 0.245f && a.Size <= 0.353f && a.Alpha >= 0f && a.Alpha <= 0.046f);
+            Check(Math.Abs(a.Position.X) <= 0.152f && Math.Abs(a.Position.Y) <= 0.093f && Math.Abs(a.Position.Z) <= 0.059f);
+            Check(a.Size >= 0.277f && a.Size <= 0.395f && a.Alpha >= 0f && a.Alpha <= 0.046f);
             Check(System.Numerics.Vector3.Distance(a.Position, GasWisp.At(i, t + 0.01f).Position) < 0.002f);
         }
 }
