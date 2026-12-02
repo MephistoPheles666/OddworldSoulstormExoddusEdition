@@ -16,7 +16,7 @@ namespace ExoddusMod.Plugin.Features
 
         // Only the player's own F7 counts: the game switches invincibility on by itself around some cutscenes,
         // where an orb may have a scripted part to play.
-        private static bool Protected => TestKeys.InvincibleByKey && global::Cheats.GodMode;
+        internal static bool Protected => TestKeys.InvincibleByKey && global::Cheats.GodMode;
 
         /// <summary>Called every frame, in case a routine ended without its postfix running.</summary>
         public static void Reset() => _inside = 0;

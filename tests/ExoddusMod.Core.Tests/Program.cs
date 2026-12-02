@@ -1206,5 +1206,22 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(GasMotion.CentreOnPath(p,middle,System.Numerics.Vector3.Zero) == p);
 }
 
+// Gas victims only complain after a real knockdown, once, and never after death or timeout.
+{
+    var r = new GasRecovery();
+    Check(!r.Step(1f,true,false,true));
+    Check(!r.Step(0.1f,true,true,true));
+    Check(!r.Step(0.1f,true,false,true));
+    Check(r.Step(0.11f,true,false,true));
+    Check(!r.Step(1f,true,false,true) && r.Finished);
+    r = new GasRecovery(); r.Step(0f,true,true,true);
+    Check(!r.Step(1f,false,false,true) && r.Finished);
+    r = new GasRecovery(); Check(!r.Step(46f,true,false,true) && r.Finished);
+    r = new GasRecovery(); r.Step(0f,true,true,true); r.Step(0.15f,true,false,true);
+    Check(!r.Step(0.1f,true,true,true));
+    Check(!r.Step(0.1f,true,false,true));
+    Check(r.Step(0.11f,true,false,true));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

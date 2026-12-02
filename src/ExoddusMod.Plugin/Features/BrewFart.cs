@@ -42,6 +42,9 @@ namespace ExoddusMod.Plugin.Features
 
         public static void Install(Harmony harmony)
         {
+            var zap = new HarmonyMethod(typeof(BrewFart), nameof(BeforeGasDamage)) { priority = Priority.Last };
+            harmony.Patch(AccessTools.Method(typeof(global::PossessionJumpingBall), "ReceiveDamage"), prefix: zap);
+            GasMudokonReaction.Install(harmony);
             harmony.Patch(AccessTools.Method(typeof(global::AimControllerBasic), "UpdateAim"),
                 prefix: new HarmonyMethod(typeof(BrewFart), nameof(BeforeNativeAim)));
             harmony.Patch(AccessTools.Method(typeof(global::Character), "OddLateUpdate"),
@@ -64,7 +67,7 @@ namespace ExoddusMod.Plugin.Features
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "RestoreState"),
                 prefix: new HarmonyMethod(typeof(BrewFart), nameof(ForgetAtLoad)));
             harmony.Patch(AccessTools.Method(typeof(global::App), "OnLevelLoaded"),
-                prefix: new HarmonyMethod(typeof(BrewFart), nameof(Reset)));
+                prefix: new HarmonyMethod(typeof(BrewFart), nameof(ResetAtLevel)));
             _installed = true;
         }
 
@@ -174,6 +177,15 @@ namespace ExoddusMod.Plugin.Features
                 _gasLook?.Tick(t, GasWisp.Visibility(_cloudAge,
                     BrewFartCycle.WaitingSeconds - Cycle.Elapsed, Cycle.Phase == BrewFartPhase.Controlled));
             }
+        }
+
+        private static bool BeforeGasDamage(global::PossessionJumpingBall __instance, global::TakeDamageMessage __0)
+        {
+            if (!UsingBall || __instance != _ball || __0 == null || __0.Type != global::TakeDamageMessage.Types.Zap
+                || __instance.timedOut || ZapperProof.Protected) return true;
+            var handled = false;
+            Guard.Run(Feature, () => { Detonate(); handled = true; Probe.Note("BREWFART detonated by zap at cloud position"); });
+            return !handled;
         }
 
         private static bool BeforeLaugh(global::Abe __instance)
@@ -340,8 +352,9 @@ namespace ExoddusMod.Plugin.Features
             Probe.Note($"BREWFART detonated at {at}");
         }
 
+        private static void ResetAtLevel() { GasMudokonReaction.Clear(); Clear(true); }
         private static void Reset() => Clear(true);
-        private static void ForgetAtLoad() => Guard.Run(Feature, () => Clear(false));
+        private static void ForgetAtLoad() => Guard.Run(Feature, () => { GasMudokonReaction.Clear(); Clear(false); });
 
         private static void Clear(bool endFlight)
         {
@@ -462,6 +475,7 @@ namespace ExoddusMod.Plugin.Features
                 effect.transform.SetParent(null, false);
                 effect.transform.position = at;
                 effect.SetActive(true);
+                GasMudokonReaction.Register(blast);
                 blast.Explode(source);
                 ZapperOrbs.GasBlast(at, blast.radius);
                 FlyingMines.GasBlast(at, blast.radius);
