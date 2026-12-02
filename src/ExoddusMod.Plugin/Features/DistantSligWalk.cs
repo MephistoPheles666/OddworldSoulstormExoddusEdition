@@ -16,6 +16,7 @@ namespace ExoddusMod.Plugin.Features
         private readonly PlatformSurvey _survey = new PlatformSurvey(40f);
         private readonly Il2CppStructArray<RaycastHit> _hits = new Il2CppStructArray<RaycastHit>(32);
         private readonly Il2CppReferenceArray<Collider> _overlaps = new Il2CppReferenceArray<Collider>(32);
+        private readonly int[] _supportIds = new int[5];
         private readonly CallGate _notes = new CallGate(4, 1.0);
         private global::SplineRevival.PathController _path;
         private global::SplineRevival.CurvedPath _curve;
@@ -23,7 +24,7 @@ namespace ExoddusMod.Plugin.Features
         private Vector3 _pathPosition, _pathScale, _rootOffset;
         private Quaternion _pathRotation;
         private float _originT, _minimumT, _maximumT, _radius, _height, _footOffset;
-        private bool _initialized, _failed, _reported, _useFront;
+        private bool _initialized, _failed, _reported, _useFront, _describedFloor;
         private float _offset;
         private int _surveyFrame = -1;
         private string _reason;
@@ -66,6 +67,7 @@ namespace ExoddusMod.Plugin.Features
                 for (var i = 0; i < 6 && !_survey.Complete; i++)
                 {
                     var distance = _survey.NextOffset;
+                    _reason = null;
                     var t = _curve.GetTWithDistance(_originT, distance, _path.useFront, false);
                     var actual = _curve.GetDistanceBetweenT(_originT, t, _path.useFront, 0f);
                     var ok = PlatformWalk.Inside(t, 0f, _curve.MaxT)
@@ -137,10 +139,16 @@ namespace ExoddusMod.Plugin.Features
         private bool SupportAt(Vector3 root, float t, bool clearance)
         {
             var segment = _curve.GetSegment(t);
-            var floor = segment == null || segment.IsScalable ? null : segment.FloorCollider;
-            if (floor == null || !floor.enabled || floor.isTrigger || !floor.gameObject.activeInHierarchy
-                || floor.attachedRigidbody != null || Physics.GetIgnoreLayerCollision(_body.gameObject.layer, floor.gameObject.layer)
-                || Physics.GetIgnoreCollision(_body, floor)) { _reason = "no static native floor collider"; return false; }
+            if (segment == null || segment.IsScalable)
+            { _reason = segment == null ? "missing native segment" : "scalable segment"; return false; }
+            var floor = segment.FloorCollider;
+            var pathLock = _slig.LockToPathPosition && _slig.ShouldLockPositionToPlatform();
+            if (!_describedFloor)
+            {
+                _describedFloor = true;
+                Probe.Note($"WALK floor: {_name}, floor={(floor == null ? "not registered; checking world floor" : floor.name)}, pathLock={pathLock}, footOffset={_footOffset:F3}, rootOffset={_rootOffset}");
+                if (floor != null) Probe.Note($"WALK floor flags: enabled={floor.enabled}, trigger={floor.isTrigger}, active={floor.gameObject.activeInHierarchy}, rigidbody={floor.attachedRigidbody != null}, layerIgnored={Physics.GetIgnoreLayerCollision(_body.gameObject.layer, floor.gameObject.layer)}, pairIgnored={Physics.GetIgnoreCollision(_body, floor)}");
+            }
             var tangent = _curve.GetTangent(t, _path.useFront, Space.World); tangent.y = 0f;
             if (tangent.sqrMagnitude < 0.0001f) { _reason = "invalid path tangent"; return false; }
             tangent.Normalize();
@@ -154,17 +162,24 @@ namespace ExoddusMod.Plugin.Features
                 var count = Physics.RaycastNonAlloc(at + Vector3.up * 0.4f, Vector3.down, _hits, 0.8f, ~0, QueryTriggerInteraction.Ignore);
                 if (count == _hits.Length) { _reason = "ambiguous floor query overflow"; return false; }
                 var nearest = float.PositiveInfinity; var supported = false;
+                var supportId = 0; var details = "no ray hit";
                 for (var h = 0; h < count; h++)
                 {
                     var hit = _hits[h]; var collider = hit.collider;
                     if (collider == null || collider.transform.IsChildOf(_slig.transform) || MineRules.IsNoWall(collider.name)) continue;
                     if (hit.distance >= nearest) continue;
                     nearest = hit.distance;
-                    supported = PlatformWalk.Supported(OwnFloor(collider, segment), collider.attachedRigidbody != null
-                        || Physics.GetIgnoreLayerCollision(_body.gameObject.layer, collider.gameObject.layer)
-                        || Physics.GetIgnoreCollision(_body, collider), hit.point.y - at.y, hit.normal.y);
+                    var own = OwnFloor(collider, segment);
+                    var layerIgnored = Physics.GetIgnoreLayerCollision(_body.gameObject.layer, collider.gameObject.layer);
+                    var pairIgnored = Physics.GetIgnoreCollision(_body, collider);
+                    var eligible = PlatformWalk.CollisionSupport(own, layerIgnored, pairIgnored, pathLock);
+                    supported = PlatformWalk.Supported(eligible, collider.attachedRigidbody != null, hit.point.y - at.y, hit.normal.y);
+                    supportId = supported ? collider.GetInstanceID() : 0;
+                    if (!supported) details = $"hit={collider.name}, dy={hit.point.y-at.y:F3}, up={hit.normal.y:F3}, own={own}, layerIgnored={layerIgnored}, pairIgnored={pairIgnored}, pathLock={pathLock}, dynamic={collider.attachedRigidbody != null}";
+
                 }
-                if (!supported) { _reason = "footprint lacks matching level floor"; return false; }
+                if (!supported) { _reason = $"footprint sample {i}: {details}"; return false; }
+                _supportIds[i] = supportId;
             }
             if (clearance)
             {
@@ -175,8 +190,11 @@ namespace ExoddusMod.Plugin.Features
                 for (var i = 0; i < count; i++)
                 {
                     var collider = _overlaps[i];
-                    if (collider == null || OwnFloor(collider, segment) || collider.transform.IsChildOf(_slig.transform)
-                        || MineRules.IsNoWall(collider.name)) continue;
+                    if (collider == null || OwnFloor(collider, segment) || Array.IndexOf(_supportIds, collider.GetInstanceID()) >= 0
+                        || collider.transform.IsChildOf(_slig.transform)
+                        || MineRules.IsNoWall(collider.name)
+                        || Physics.GetIgnoreLayerCollision(_body.gameObject.layer, collider.gameObject.layer)
+                        || Physics.GetIgnoreCollision(_body, collider)) continue;
                     _reason = "body clearance blocked"; return false;
                 }
             }

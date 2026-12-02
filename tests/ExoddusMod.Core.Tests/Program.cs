@@ -1265,6 +1265,18 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!HelpText.Lines(false,false,false,false,status,backgroundWalk:true).Any(x=>x.Key == "A / D"));
 }
 
+// A deliberate own-floor IgnoreCollision pair is valid only while native path locking supplies support.
+{
+    Check(PlatformWalk.CollisionSupport(true,false,true,true));
+    Check(!PlatformWalk.CollisionSupport(true,false,true,false));
+    Check(PlatformWalk.CollisionSupport(true,false,false,false));
+    Check(!PlatformWalk.CollisionSupport(true,true,true,true));
+    Check(!PlatformWalk.CollisionSupport(false,false,true,true));
+    Check(PlatformWalk.CollisionSupport(false,false,false,true));
+    Check(PlatformWalk.CollisionSupport(false,false,false,false));
+    Check(!PlatformWalk.CollisionSupport(false,true,false,true));
+}
+
 // Background walking needs contiguous, physical support and a complete survey.
 {
     Check(!PlatformWalk.Qualifies(0.35f, 0.35f));

@@ -12,9 +12,13 @@ namespace ExoddusMod.Core
         public static bool Inside(float t, float minimum, float maximum)
             => float.IsFinite(t) && float.IsFinite(minimum) && float.IsFinite(maximum)
                 && minimum <= maximum && t >= minimum && t <= maximum;
-        public static bool Supported(bool ownFloor, bool dynamicFloor, float heightError, float normalUp)
-            => ownFloor && !dynamicFloor && float.IsFinite(heightError) && float.IsFinite(normalUp)
+        public static bool Supported(bool verifiedSupport, bool dynamicFloor, float heightError, float normalUp)
+            => verifiedSupport && !dynamicFloor && float.IsFinite(heightError) && float.IsFinite(normalUp)
                 && Math.Abs(heightError) <= 0.22f && normalUp >= 0.8661f;
+        // CurvedPath.SetIgnoreCollisions deliberately ignores the character's own floor collider.
+        // It is still support while the native path-lock owns the character's height.
+        public static bool CollisionSupport(bool ownFloor, bool layerIgnored, bool pairIgnored, bool nativePathLock)
+            => !layerIgnored && (!pairIgnored || (ownFloor && nativePathLock));
         public static int Samples(float distance)
             => !float.IsFinite(distance) || distance < 0f || distance > MaximumMove ? 0
                 : Math.Max(1, (int)Math.Ceiling(distance / (Step * 0.5f)));

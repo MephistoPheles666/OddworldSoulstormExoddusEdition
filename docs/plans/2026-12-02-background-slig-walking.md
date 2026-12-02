@@ -19,3 +19,7 @@ Játékpróba: víztorony/mesterlövész régi gunner; járőröző slig mindké
 ## Elkészült próbaváltozat
 
 A 40. megfigyelés tartalmazza a megvalósítást és korlátait. Core/Release/Python/hook-kapu ellenőrzések sikeresek. Telepítve zárt játék mellett, mentésmásolattal és a korábbi DLL-ekkel. A felsorolt játékpróbák továbbra is nyitottak. A menüs súgó feltételes A / D sort kapott.
+
+## Járőrplatform-próba utáni javítás
+
+A 41. megfigyelés alapján a saját padló natív IgnoreCollision párja nem tiltható vakon: aktív natív pályarögzítéssel elfogadott. Nem saját padló csak valódi fizikai ütközéssel és teljes talpmintázással támogathat mozgást. A metadata FloorCollider hiánya esetén is van tényleges világpadló-vizsgálat. Minden korábbi perem-/tartománykorlát megmarad; a napló az elutasítás pontos feltételét is rögzíti.
