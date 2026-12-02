@@ -486,3 +486,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A korábbi összefűzött felismerés után további 162 eredeti jelölt egyenkénti helyi felismerése; külön a passzív/követési/Wait/fartresponse/Smells Brew környezet 264 mintája. A három szagos jelöltből 0,8x és 1,2x hangmagasság-/sebességváltozat is készült a meglévő eszközökkel, új letöltés/feltöltés nélkül.
 - A 561691110 jelölt új változatában a felismerő Ah, this day's tough szöveget adott, tehát továbbra sincs bizonyított egyezés. A 682815619 médián It smells like farts over here, a 473295480 médián I hate this smell szerepel a felismerő szerint; ezek nem a kért pontos sor. A 767625478 csoportfelvétel egy másik, hosszabb unalom/szag párbeszéd.
 - A kért pontos hang továbbra sincs azonosítva, ezért a korábban elvetett sóhaj és a nem ellenőrzött jelöltek lejátszása tiltva marad.
+
+
+## 39. Társvesztési és sérülési válaszok hangkeresése (2026-12-02)
+
+- Új tulajdonosi támpont: képernyőkép egy forrásmegjelölés nélküli AI-válaszról; alacsony Quarma, társvesztés, baráti tűz és hosszú várakozás mint lehetséges környezet. Ez keresési hipotézis, nem igazolt játékmechanikai adat. A webes keresés sem adott hozzá ellenőrizhető pontos idézetforrást.
+- A helyi eredeti SoundbanksInfo.json ténylegesen tartalmaz Play_VO_Mudslave_Death_Response_Mud (28 média), Death_Response_Abe (33), Death_Response_Slig (31), WitnessDeath_PTSD (11) és State_Aggresive (18) eseményeket. Az események létezése nem igazolja a képen állított Quarma-triggerkapcsolatot.
+- További 254, korábban csak összefűzve elemzett fájl külön helyi Whisper-felismerése a sérülés, fájdalom, tűz, félelem, PTSD és halálreakciók közül. Minden futás befejeződött; új letöltés/feltöltés nem történt. Eredmények: a scratchpad whisper-distress.log és allmudvoices/normalized/*.wav.txt fájljai.
+- Nem lett This guy stinks / stinks egyezés. A rokon szövegként felbukkanó Not gonna miss that guy médiaazonosítói 389817211 és 518606429, mindkettő slighalál-reakció, nem a kért mondat. A PTSD minták más megnyugtató/pánikos mondatokat adtak. Az automatikus felismerés negatív eredménye nem bizonyítja, hogy a kért mondat hiányzik a játékból.
+- A játék/mod kódja és a telepített DLL-ek ebben a körben nem változtak. A nem ellenőrzött panasz továbbra sem kerül lejátszásra.
