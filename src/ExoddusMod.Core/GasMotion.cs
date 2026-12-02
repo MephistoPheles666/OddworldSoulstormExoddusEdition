@@ -17,6 +17,13 @@ namespace ExoddusMod.Core
             return Velocity;
         }
         public void Reset() => Velocity = Vector2.Zero;
+        public static Vector3 CentreOnPath(Vector3 position, Vector3 pathCentre, Vector3 tangent)
+        {
+            tangent.Y = 0f;
+            if (tangent.LengthSquared() < 0.000001f) return position;
+            var normal = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, tangent));
+            return position + normal * Vector3.Dot(pathCentre - position, normal);
+        }
         public static float DrinkLift(float seconds)
         {
             var rise = Smooth(Math.Clamp(seconds / 0.75f, 0f, 1f));

@@ -72,6 +72,24 @@ namespace ExoddusMod.Plugin.Features
             return null;
         }
 
+        internal static global::Explosive[] BlastTargets(Vector3 from, float radius)
+        {
+            Refresh();
+            var hits = new List<global::Explosive>();
+            if (radius <= 0f) return hits.ToArray();
+            foreach (var target in Targets.ToArray())
+            {
+                var mine = target.Mine;
+                if (mine == null || !mine.isActiveAndEnabled || !MineRules.ShouldDetonate(mine.IsEnabled, mine.m_bChainExplosionHappening)) continue;
+                TryCentre(target, out var centre);
+                var contact = TryBounds(target.Models, out var bounds) ? bounds.ClosestPoint(from) : centre;
+                if ((contact - from).sqrMagnitude > radius * radius) continue;
+                if (Blocker(from, contact, mine.transform, null) != null) continue;
+                hits.Add(mine);
+            }
+            return hits.ToArray();
+        }
+
         // Something solid between the flight and the mine means no hit. Characters (the shooter) do not count.
         internal static string Blocker(Vector3 from, Vector3 to, Transform target, Transform flyingObject)
         {

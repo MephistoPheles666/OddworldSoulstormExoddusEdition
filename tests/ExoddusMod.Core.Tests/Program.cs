@@ -1190,5 +1190,21 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(MineRules.FlamesReach(0.25f));
 }
 
+// The cloud moves onto a curved lane's depth centre without changing altitude or along-lane position.
+{
+    var p = new System.Numerics.Vector3(5f, 7f, 3f);
+    var c = GasMotion.CentreOnPath(p, new System.Numerics.Vector3(4f, 0f, 0f), System.Numerics.Vector3.UnitX);
+    Check(c == new System.Numerics.Vector3(5f, 7f, 0f));
+    var tangent = System.Numerics.Vector3.Normalize(new System.Numerics.Vector3(1f, 0f, 1f));
+    var middle = new System.Numerics.Vector3(1f, 2f, -1f);
+    c = GasMotion.CentreOnPath(p, middle, tangent);
+    Check(Math.Abs(c.Y-p.Y) < 0.0001f);
+    Check(Math.Abs(System.Numerics.Vector3.Dot(c-p, tangent)) < 0.0001f);
+    var normal = System.Numerics.Vector3.Cross(System.Numerics.Vector3.UnitY,tangent);
+    Check(Math.Abs(System.Numerics.Vector3.Dot(c-middle,normal)) < 0.0001f);
+    Check(GasMotion.CentreOnPath(c,middle,tangent) == c);
+    Check(GasMotion.CentreOnPath(p,middle,System.Numerics.Vector3.Zero) == p);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

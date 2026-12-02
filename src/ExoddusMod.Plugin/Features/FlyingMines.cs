@@ -174,6 +174,17 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
+        internal static void GasBlast(Vector3 from, float radius)
+        {
+            Guard.Run(Feature, () =>
+            {
+                var mines = MineSensor.BlastTargets(from, radius);
+                Probe.Note($"MINE brew cloud blast at {from}, radius={radius:F2}, targets={mines.Length}");
+                foreach (var mine in mines)
+                    if (mine != null) Detonate(mine, "a possessed brew cloud");
+            });
+        }
+
         private const float OnceWithin = 0.5f;           // seconds in which a mine goes off only once
         private static readonly Dictionary<int, float> LastBlew = new Dictionary<int, float>();
         private static float _nextFireLook;
@@ -228,17 +239,20 @@ namespace ExoddusMod.Plugin.Features
                 // The emitter can be offset from the visible fire. Test live particles, never its root transform.
                 var bounds = renderer.bounds;
                 if (!mines.Any(m => (bounds.ClosestPoint(m.Centre) - m.Centre).sqrMagnitude <= MineRules.FlameReach * MineRules.FlameReach)) continue;
-                var space = system.simulationSpace;
-                // The stripped build exposes no custom simulation transform; do not guess its coordinates.
-                if (space == ParticleSystemSimulationSpace.Custom) continue;
-                var frame = system.transform;
                 var count = system.GetParticles(FireParticles);
                 for (var i = 0; i < count; i++)
                 {
                     var particle = FireParticles[i];
                     if (particle.remainingLifetime <= 0f || particle.startColor.a == 0) continue;
-                    var at = space == ParticleSystemSimulationSpace.World || frame == null
-                        ? particle.position : frame.TransformPoint(particle.position);
+                    // The legacy simulationSpace getter calls a missing MainModule member in this build.
+                    // Resolve only positions consistent with the renderer's world bounds; ambiguous samples are ignored.
+                    var world = particle.position;
+                    var local = system.transform.TransformPoint(particle.position);
+                    var isWorld = bounds.Contains(world);
+                    var isLocal = bounds.Contains(local);
+                    if (!isWorld && !isLocal) continue;
+                    if (isWorld && isLocal && (world - local).sqrMagnitude > 0.0001f) continue;
+                    var at = isWorld ? world : local;
                     foreach (var (mine, centre) in mines)
                     {
                         if (system.transform.IsChildOf(mine.transform) || !MineRules.FlamesReach((at - centre).magnitude)) continue;

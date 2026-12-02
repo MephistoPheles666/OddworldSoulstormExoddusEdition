@@ -244,7 +244,10 @@ namespace ExoddusMod.Plugin.Features
             _manualBall = null;
             Detonation.Reset();
             Motion.Reset();
+            var capturedAt = ball.transform.position;
+            CentreCloud(ball);
             _at = ball.transform.position;
+            Probe.Note($"BREWFART lane centering: captured={capturedAt}, centred={_at}");
             foreach (var renderer in ball.GetComponentsInChildren<Renderer>(true))
             {
                 Hidden.Add((renderer, renderer.enabled));
@@ -282,6 +285,7 @@ namespace ExoddusMod.Plugin.Features
                 if (Paused()) return false;
                 if (_chantAction < 0) _chantAction = Rewired.ReInput.mapping.GetActionId("Chant");
                 if (_chantAction < 0) throw new InvalidOperationException("Chant action not found");
+                CentreCloud(__instance);
                 var held = global::OddInput.player.GetButton(_chantAction);
                 if (Cycle.Expired) { Reset(); return false; }
                 var explode = Detonation.Step(held, Time.deltaTime);
@@ -387,8 +391,24 @@ namespace ExoddusMod.Plugin.Features
             if (actor != null) Guard.Run("BrewGasChargeSound", () =>
                 global::AudioWrapper.PostEvent("Stop_Abe_DePossess", actor));
         }
+        private static void CentreCloud(global::PossessionJumpingBall ball)
+        {
+            var path = ball.m_PathController;
+            if (path == null || path.curvedPath == null) return;
+            var position = ball.transform.position;
+            var centre = path.GetPathCenteredPosition();
+            var tangent = path.GetFlatDirection(false);
+            var point = GasMotion.CentreOnPath(new System.Numerics.Vector3(position.x, position.y, position.z),
+                new System.Numerics.Vector3(centre.x, centre.y, centre.z), new System.Numerics.Vector3(tangent.x, tangent.y, tangent.z));
+            var corrected = new Vector3(point.X, point.Y, point.Z);
+            if ((corrected - position).sqrMagnitude > 0.0001f)
+                ball.Teleport(corrected, ball.transform.rotation, true, false, true);
+        }
+
         private static void AfterCharacterLateUpdate(global::Character __instance)
         {
+            if (UsingBall && __instance == _ball)
+                Guard.Run(Feature, () => { CentreCloud(_ball); _at = _ball.transform.position; });
             if (Cycle.Phase == BrewFartPhase.Drinking && __instance == _abe && _drink != null)
                 Guard.Run(Feature, () => _drink.Pose(Cycle.Elapsed));
         }
@@ -444,6 +464,7 @@ namespace ExoddusMod.Plugin.Features
                 effect.SetActive(true);
                 blast.Explode(source);
                 ZapperOrbs.GasBlast(at, blast.radius);
+                FlyingMines.GasBlast(at, blast.radius);
                 Object.Destroy(effect, 8f);
             }
             catch { if (effect != null) Object.Destroy(effect); throw; }
