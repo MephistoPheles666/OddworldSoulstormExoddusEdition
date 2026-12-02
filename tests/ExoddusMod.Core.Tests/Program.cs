@@ -1223,5 +1223,12 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(r.Step(0.11f,true,false,true));
 }
 
+// Move laughter one second before the native transition, without preceding the fart cue.
+{
+    Check(Math.Abs(GasLaughTiming.Start(2.4f)-1.4f) < 0.0001f);
+    Check(Math.Abs(GasLaughTiming.Start(1.7f)-0.7f) < 0.0001f);
+    Check(GasLaughTiming.Start(0.5f) >= 0.22f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

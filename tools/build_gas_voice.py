@@ -28,7 +28,8 @@ def build(source):
     kind, action = nodes[struct.unpack_from('<I',event,5)[0]]
     assert kind == 3 and action[4:6] == bytes([3,4]) # game-object Play
     # A Play action aimed at a child still follows its playable parent. Clone the source without that random parent.
-    parent = struct.unpack_from('<I',action,6)[0]
+    parent = struct.unpack_from('<I',sound,27)[0]
+    assert parent in nodes and nodes[parent][0] in (5,6), 'expected native random/switch parent'
     parent_bytes = struct.pack('<I',parent)
     assert sound.count(parent_bytes) == 1
     parent_offset = sound.index(parent_bytes)

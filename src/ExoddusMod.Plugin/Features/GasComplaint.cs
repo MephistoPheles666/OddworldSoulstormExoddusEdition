@@ -8,10 +8,17 @@ namespace ExoddusMod.Plugin.Features
     internal static class GasComplaint
     {
         private const uint Event = 0x7E1D5201;
+        // The previous media was rejected by the owner as a sigh. Do not play any substitute before verification.
+        private static readonly bool ComplaintVerified = false;
         private static IntPtr _bankMemory;
         private static bool _ready;
         public static void Play(global::MudokonSlave mud)
         {
+            if (!ComplaintVerified)
+            {
+                Probe.Note($"BREWFART recovered Mudokon {mud.name}: unverified complaint omitted; no sigh substitute");
+                return;
+            }
             if (!_ready)
             {
                 var result = global::AkSoundEngine.LoadBank("VO_Mudokons", out var originalBank);
