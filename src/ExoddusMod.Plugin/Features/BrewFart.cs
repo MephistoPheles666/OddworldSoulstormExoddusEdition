@@ -348,8 +348,8 @@ namespace ExoddusMod.Plugin.Features
             _chargeActor = actor;
             Guard.Run("BrewGasChargeSound", () =>
             {
-                var played = global::AudioWrapper.PostEvent("Play_vox_slig_possessed_pop", actor);
-                Probe.Note($"BREWFART slig pre-explosion sound started: {played}");
+                var played = global::AudioWrapper.PostEvent("Play_Abe_DePossess", actor);
+                Probe.Note($"BREWFART chi depossession hum started: {played}");
             });
         }
         private static void StopChargeSound()
@@ -357,7 +357,7 @@ namespace ExoddusMod.Plugin.Features
             var actor = _chargeActor;
             _chargeActor = null;
             if (actor != null) Guard.Run("BrewGasChargeSound", () =>
-                global::AudioWrapper.PostEvent("Stop_vox_slig_possessed_pop", actor));
+                global::AudioWrapper.PostEvent("Stop_Abe_DePossess", actor));
         }
         private static void AfterCharacterLateUpdate(global::Character __instance)
         {

@@ -378,3 +378,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Fej/nyak rögzítve az ivás alatt, a natív célzóréteg és AimControllerBasic.UpdateAim időlegesen elnyomva. A Shake-loop nincs lejátszva; a korábbi natív kézben tartott tárgy nem duplázza a vizuális palackot. Visszaállítás minden kilépési ágon.
 - Gáz 35%-kal nagyobb, pamacsalfa 0,025–0,045. A robbantási tartás Charging állapota a natív Play_vox_slig_possessed_pop hangot indítja, a Stop_vox_slig_possessed_pop állítja le. Mindkét név a PantsSlig natív metódusainak hívásaiból kiolvasva.
 - Core és fordítás rendben; natív megosztáskapu 105/0. Játékban még nem tesztelt javítás; a sampled grip változó ujjainak száma és a hanglejátszás sikere naplózott.
+
+
+## 28. Korlátozott ivópóz és chi-búgás (2026-12-02)
+
+- Tulajdonosi pontosítás: nem a slig hangja kell, hanem a megszállás megszüntetésének chi-búgása. A töltés most Play_Abe_DePossess / Stop_Abe_DePossess eseményt használ; a vox esemény kikerült.
+- A session-20261202-173508.log szerint a natív fogásmintavétel 10–11 ujjcsontot ténylegesen módosít. A mintavétel működött, a korábbi karvezérlés ettől még rossz látványt adott.
+- A képkockánként versengő IK/CCD helyett egyszer kiszámított, helyi csontforgatások közötti FK-emelés. Analitikus kétcsontos megoldó, 20–140 fokos könyökhajlítás, csukló/kar elfordulási korlátok; nincs felhalmozódó forgatás. Az emelés 0,75 s, visszaengedés 0,55 s.
+- A palack nyakát a mintavételezett hüvelyk- és mutatóujj közé illeszti. A száj előtti célpont a skinnelt fej mért felszínén kívül van; a jelölt mozdulatok útja fejközeli ütközésvizsgálatot kap. Fej, nyak és törzshorgonyok rögzítve, a jobb kéz Unity IK-súlyai az ivás alatt nullák. Ha nincs megfelelő póz, naplózott megszakítás történik.
+- Ellenőrzés: Core OK (szegmenshossz, könyökkorlát, folytonosság), Release 0 hiba / 0 figyelmeztetés, hook-kapu 105 célpont / 0 veszélyes megosztás, Python eszköztesztek 10/10. A palack illeszkedése, a természetes mozgás és a hang hallható eredménye játékban még nem igazolt.

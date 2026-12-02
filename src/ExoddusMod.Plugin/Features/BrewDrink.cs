@@ -21,9 +21,14 @@ namespace ExoddusMod.Plugin.Features
         private static float _restorePositionWeight, _restoreRotationWeight, _restoreHintWeight;
         private static Vector3 _restoreHintPosition;
         private float _positionWeight, _rotationWeight, _hintWeight;
-        private Vector3 _hintPosition, _startWristLocal, _tipInHand, _headLocalPosition, _neckLocalPosition;
+        private Vector3 _hintPosition, _tipInHand, _headLocalPosition, _neckLocalPosition;
         private bool _hintCaptured, _soundStarted;
-        private Quaternion _lockedHeadWorld, _startWristRotation, _gripBottleRotation, _gripHandRotation, _bottleInHandRotation;
+        private Quaternion _lockedHeadWorld, _lockedNeckRotation, _bottleInHandRotation;
+        private readonly Dictionary<Transform, Quaternion> _sourceArm = new Dictionary<Transform, Quaternion>();
+        private readonly Dictionary<Transform, Quaternion> _sipArm = new Dictionary<Transform, Quaternion>();
+        private readonly Dictionary<Transform, Quaternion> _anchors = new Dictionary<Transform, Quaternion>();
+        private Vector3 _gripSocket, _mouthInHead, _neckPoint, _bodyCentre, _headGuardCentre;
+        private float _headGuardRadius, _bodyRadius;
         private Vector3 _bottleAxis = Vector3.up, _bottleTip;
         private readonly Quaternion _holdRotation = Quaternion.Euler(-90f, 0f, 0f);
         private int _ikFrame = -1;
@@ -55,8 +60,12 @@ namespace ExoddusMod.Plugin.Features
             _headLocalPosition = _head.localPosition;
             _neckLocalPosition = _neck == null ? Vector3.zero : _neck.localPosition;
             _lockedHeadWorld = _head.rotation;
-            _startWristRotation = _hand.rotation;
-            _startWristLocal = abe.transform.InverseTransformPoint(_hand.position);
+            _lockedNeckRotation = _neck == null ? Quaternion.identity : _neck.localRotation;
+            foreach (var id in new[] { HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest, HumanBodyBones.RightShoulder })
+            {
+                var anchor = animator.GetBoneTransform(id);
+                if (anchor != null) { Remember(anchor); _anchors[anchor] = anchor.localRotation; }
+            }
             try
             {
                 SampleNativeGrip();
@@ -73,6 +82,8 @@ namespace ExoddusMod.Plugin.Features
                         _hiddenHeld.Add((renderer, renderer.enabled)); renderer.enabled = false;
                     }
                 MakeBottle(manager);
+                MeasureMouth();
+                BuildSipPose();
                 global::AudioWrapper.PostEvent("Play_sfx_bottle_cap_impact", abe.gameObject);
             }
             catch { Dispose(); throw; }
@@ -101,8 +112,18 @@ namespace ExoddusMod.Plugin.Features
                 _abe.animator.fireEvents = false;
                 clip.SampleAnimation(root.gameObject, Mathf.Min(0.12f, clip.length * 0.15f));
                 foreach (var finger in _fingers.Keys.ToArray()) _fingers[finger] = finger.localRotation;
-                var relativeHand = Quaternion.Inverse(root.rotation) * _hand.rotation;
-                _gripHandRotation = actorRotation * relativeHand;
+                foreach (var bone in new[] { _shoulder, _elbow, _hand }) _sourceArm[bone] = bone.localRotation;
+                _lockedHeadWorld = actorRotation * Quaternion.Inverse(root.rotation) * _head.rotation;
+                if (_neck != null) _lockedNeckRotation = _neck.localRotation;
+                var thumb = _abe.animator.GetBoneTransform(HumanBodyBones.RightThumbDistal);
+                var index = _abe.animator.GetBoneTransform(HumanBodyBones.RightIndexDistal);
+                if (thumb == null || index == null) throw new InvalidOperationException("Native thumb/index grip markers unavailable");
+                // Leave room for a narrow glass neck instead of closing finger skin through it.
+                for (var curl = 0.95f; Vector3.Distance(thumb.position, index.position) < 0.035f && curl >= 0.65f; curl -= 0.05f)
+                    foreach (var finger in _fingers.Keys) finger.localRotation = Quaternion.Slerp(_rest[finger], _fingers[finger], curl);
+                foreach (var finger in _fingers.Keys.ToArray()) _fingers[finger] = finger.localRotation;
+                _gripSocket = _hand.InverseTransformPoint((thumb.position + index.position) * 0.5f);
+                if (_gripSocket.magnitude > 0.001f) _gripSocket += _gripSocket.normalized * 0.008f;
                 var changed = _fingers.Count(p => Quaternion.Angle(_rest[p.Key], p.Value) > 1f);
                 Probe.Note($"BREWFART native grip sampled: {clip.name}, finger bones={_fingers.Count}, changed={changed}");
             }
@@ -163,73 +184,178 @@ namespace ExoddusMod.Plugin.Features
                 _bottleAxis = size.y >= longest * 0.7f ? Vector3.up : size.x >= size.z ? Vector3.right : Vector3.forward;
                 var height = _bottleAxis.y > 0f ? size.y : _bottleAxis.x > 0f ? size.x : size.z;
                 _bottleTip = (low + high) * 0.5f + _bottleAxis * height * 0.5f;
+                // The native throw grip can hold the body; drinking grips the neck BETWEEN thumb and index.
+                _neckPoint = _bottleTip - _bottleAxis * height * 0.18f;
+                _bodyCentre = (low + high) * 0.5f;
+                _bodyRadius = Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * _bottle.transform.lossyScale.magnitude / 1.732f * 0.35f;
+                _bottle.transform.position += _hand.TransformPoint(_gripSocket) - _bottle.transform.TransformPoint(_neckPoint);
                 _tipInHand = _hand.InverseTransformPoint(_bottle.transform.TransformPoint(_bottleTip));
                 _bottleInHandRotation = Quaternion.Inverse(_hand.rotation) * _bottle.transform.rotation;
-                _gripBottleRotation = _gripHandRotation * _bottleInHandRotation;
                 Probe.Note($"BREWFART native bottle attachment={attachment.name}, IK hand={_hand.name}");
             }
             finally { Object.Destroy(holder); }
         }
 
         private Vector3 Forward => _abe.GetFlatDirection().normalized;
-        private Vector3 Mouth => _head.position + Forward * 0.2f + Vector3.up * 0.06f;
-        private Quaternion WristRotation(float seconds)
+        private Vector3 Mouth => _head.TransformPoint(_mouthInHead);
+
+        private void MeasureMouth()
         {
-            var desiredAxis = (-Forward * 0.94f - Vector3.up * 0.34f).normalized;
-            var bottleRotation = Quaternion.FromToRotation(_gripBottleRotation * _bottleAxis, desiredAxis) * _gripBottleRotation;
-            return Quaternion.Slerp(_startWristRotation, bottleRotation * Quaternion.Inverse(_bottleInHandRotation), GasMotion.DrinkLift(seconds));
+            LockHead();
+            var head = _head.position;
+            var forward = Forward;
+            var across = Vector3.Cross(Vector3.up, forward).normalized;
+            var jaw = _abe.animator.GetBoneTransform(HumanBodyBones.Jaw);
+            var mouthY = jaw == null ? head.y + 0.06f : jaw.position.y + 0.035f;
+            var front = float.NegativeInfinity;
+            var points = 0;
+            foreach (var skin in _abe.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (skin.sharedMesh == null || !skin.bones.Any(b => b == _head)) continue;
+                var baked = new Mesh();
+                try
+                {
+                    skin.BakeMesh(baked);
+                    var matrix = skin.transform.localToWorldMatrix;
+                    foreach (var vertex in baked.vertices)
+                    {
+                        var world = matrix.MultiplyPoint3x4(vertex);
+                        var relative = world - head;
+                        if (Mathf.Abs(world.y - mouthY) > 0.035f || Mathf.Abs(Vector3.Dot(relative, across)) > 0.075f
+                            || relative.sqrMagnitude > 0.25f) continue;
+                        var ahead = Vector3.Dot(relative, forward);
+                        if (ahead <= 0f) continue;
+                        front = Mathf.Max(front, ahead); points++;
+                    }
+                }
+                finally { Object.Destroy(baked); }
+            }
+            if (points == 0) throw new InvalidOperationException("No mouth-height head surface found; drink pose not applied");
+            var lip = head + Vector3.up * (mouthY - head.y) + forward * (front + 0.025f);
+            _mouthInHead = _head.InverseTransformPoint(lip);
+            _headGuardCentre = _head.InverseTransformPoint(head + Vector3.up * (mouthY - head.y) + forward * front * 0.2f);
+            _headGuardRadius = Mathf.Clamp(front * 0.8f, 0.1f, 0.18f);
+            Probe.Note($"BREWFART measured mouth: vertices={points}, front={front:F3}, headLocal={_mouthInHead}");
         }
-        private Vector3 WristPosition(float seconds)
+
+        private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
+        private static Vector3 U(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
+
+        private void SourceArm()
         {
-            var rotation = WristRotation(seconds);
-            var target = Mouth + Forward * 0.015f - rotation * Vector3.Scale(_hand.lossyScale, _tipInHand);
-            return Vector3.Lerp(_abe.transform.TransformPoint(_startWristLocal), target, GasMotion.DrinkLift(seconds));
+            foreach (var bone in new[] { _shoulder, _elbow, _hand }) bone.localRotation = _sourceArm[bone];
+        }
+        private void BuildSipPose()
+        {
+            LockHead();
+            SourceArm();
+            var upper = Vector3.Distance(_shoulder.position, _elbow.position);
+            var lower = Vector3.Distance(_elbow.position, _hand.position);
+            var baseBottle = _bottle.transform.rotation;
+            var outward = _shoulder.position - (_abe.Chest == null ? _abe.transform.position : _abe.Chest.position);
+            outward.y = 0f;
+            var pole = -Vector3.up + (outward.sqrMagnitude > 0.00001f ? outward.normalized : _abe.transform.right) * 0.35f;
+            Probe.Note($"BREWFART arm geometry: upper={upper:F3}, forearm={lower:F3}, gripSocket={_gripSocket}, tipInHand={_tipInHand}");
+            var best = float.PositiveInfinity;
+            var bestWrist = 0f;
+            var bestBend = 0f;
+            try
+            {
+                // Bottle roll is free. Choose it ONCE to keep the wrist near the authored grip, not twist the elbow.
+                foreach (var tilt in new[] { -0.3f, -0.15f, 0f })
+                    for (var roll = 0; roll < 360; roll += 15)
+                    {
+                        SourceArm();
+                        var axis = (-Forward + Vector3.up * tilt).normalized;
+                        var bottleRotation = Quaternion.AngleAxis(roll, axis)
+                            * Quaternion.FromToRotation(baseBottle * _bottleAxis, axis) * baseBottle;
+                        var wristRotation = bottleRotation * Quaternion.Inverse(_bottleInHandRotation);
+                        var target = Mouth - wristRotation * Vector3.Scale(_hand.lossyScale, _tipInHand);
+                        var solve = DrinkArm.Solve(N(_shoulder.position), N(target), N(pole), upper, lower);
+                        if (Vector3.Distance(U(solve.Wrist), target) > 0.015f) continue;
+                        PlaceArm(U(solve.Elbow), U(solve.Wrist));
+                        _hand.rotation = wristRotation;
+                        var wristAngle = Quaternion.Angle(_sourceArm[_hand], _hand.localRotation);
+                        var shoulderAngle = Quaternion.Angle(_rest[_shoulder], _shoulder.localRotation);
+                        var idleWristAngle = Quaternion.Angle(_rest[_hand], _hand.localRotation);
+                        var elbowLocalAngle = Quaternion.Angle(_rest[_elbow], _elbow.localRotation);
+                        if (wristAngle > 65f || idleWristAngle > 95f || elbowLocalAngle > 145f || shoulderAngle > 135f) continue;
+                        var score = wristAngle * wristAngle + shoulderAngle * shoulderAngle * 0.1f + Mathf.Abs(tilt + 0.3f) * 10f;
+                        if (score >= best) continue;
+                        var upperPose = _shoulder.localRotation; var lowerPose = _elbow.localRotation; var wristPose = _hand.localRotation;
+                        if (!PathClearsHead(upperPose, lowerPose, wristPose)) continue;
+                        // Validation ends at the same final keyframe.
+                        best = score; bestWrist = wristAngle; bestBend = solve.BendDegrees;
+                        foreach (var bone in new[] { _shoulder, _elbow, _hand }) _sipArm[bone] = bone.localRotation;
+                    }
+                if (_sipArm.Count != 3) throw new InvalidOperationException("No bounded drinking arm pose found");
+                Probe.Note($"BREWFART sip keyframe: elbow={bestBend:F1} degrees, wrist deviation={bestWrist:F1}; single FK path");
+            }
+            finally { foreach (var bone in new[] { _shoulder, _elbow, _hand }) bone.localRotation = _rest[bone]; }
+        }
+        private bool PathClearsHead(Quaternion upper, Quaternion lower, Quaternion wrist)
+        {
+            var centre = _head.TransformPoint(_headGuardCentre);
+            for (var sample = 0; sample <= 10; sample++)
+            {
+                var t = sample / 10f;
+                _shoulder.localRotation = Quaternion.Slerp(_rest[_shoulder], upper, t);
+                _elbow.localRotation = Quaternion.Slerp(_rest[_elbow], lower, t);
+                _hand.localRotation = Quaternion.Slerp(_rest[_hand], wrist, t);
+                if (Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), centre) < _headGuardRadius + 0.004f
+                    || Vector3.Distance(_bottle.transform.TransformPoint(_neckPoint), centre) < _headGuardRadius + 0.01f
+                    || Vector3.Distance(_bottle.transform.TransformPoint(_bodyCentre), centre) < _headGuardRadius + _bodyRadius)
+                    return false;
+            }
+            return true;
+        }
+        private void PlaceArm(Vector3 elbow, Vector3 wrist)
+        {
+            var oldUpper = _elbow.position - _shoulder.position;
+            var oldLower = _hand.position - _elbow.position;
+            var newUpper = elbow - _shoulder.position;
+            var newLower = wrist - elbow;
+            var oldNormal = Vector3.Cross(oldUpper, oldLower).normalized;
+            var newNormal = Vector3.Cross(newUpper, newLower).normalized;
+            if (oldNormal.sqrMagnitude < 0.5f) oldNormal = Vector3.Cross(oldUpper, Forward).normalized;
+            var frame = Quaternion.LookRotation(newUpper, newNormal) * Quaternion.Inverse(Quaternion.LookRotation(oldUpper, oldNormal));
+            _shoulder.rotation = frame * _shoulder.rotation;
+            _elbow.rotation = Quaternion.FromToRotation(_hand.position - _elbow.position, wrist - _elbow.position) * _elbow.rotation;
         }
         private void LockHead()
         {
+            foreach (var anchor in _anchors) if (anchor.Key != null) anchor.Key.localRotation = anchor.Value;
             if (_neck != null && _rest.TryGetValue(_neck, out var neck))
             {
-                _neck.localPosition = _neckLocalPosition; _neck.localRotation = neck;
+                _neck.localPosition = _neckLocalPosition; _neck.localRotation = _lockedNeckRotation;
             }
             if (_head != null) { _head.localPosition = _headLocalPosition; _head.rotation = _lockedHeadWorld; }
         }
-
         public void ApplyIK(global::Character character, int layer, float seconds)
         {
             if (character != _abe || layer != 0 || !_abe.animator.isHuman) return;
-            LockHead();
             var animator = _abe.animator;
             if (!_hintCaptured)
             {
                 _hintWeight = animator.GetIKHintPositionWeight(AvatarIKHint.RightElbow);
                 _hintPosition = animator.GetIKHintPosition(AvatarIKHint.RightElbow); _hintCaptured = true;
             }
+            // Exactly ONE author controls the drinking arm. Unity IK must not fight the fixed FK keyframes.
             animator.SetLookAtWeight(0f);
-            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 1f);
-            animator.SetIKPosition(AvatarIKGoal.RightHand, WristPosition(seconds));
-            animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 1f);
-            animator.SetIKRotation(AvatarIKGoal.RightHand, WristRotation(seconds));
-            if (_shoulder != null)
-            {
-                animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, GasMotion.DrinkLift(seconds));
-                animator.SetIKHintPosition(AvatarIKHint.RightElbow, _shoulder.position - Vector3.up * 0.24f - Forward * 0.03f);
-            }
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+            animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, 0f);
             _ikFrame = Time.frameCount;
         }
-
         public void Pose(float seconds)
         {
             LockHead();
             if (_aimLayer >= 0) _abe.animator.SetLayerWeight(_aimLayer, 0f);
+            var lift = GasMotion.DrinkLift(seconds);
+            foreach (var bone in new[] { _shoulder, _elbow, _hand })
+                if (bone != null && _sipArm.TryGetValue(bone, out var sip)) bone.localRotation = Quaternion.Slerp(_rest[bone], sip, lift);
             foreach (var pair in _fingers)
                 if (pair.Key != null) pair.Key.localRotation = Quaternion.Slerp(_rest[pair.Key], pair.Value, Mathf.Clamp01(seconds / 0.22f));
-            if (_hand != null && _elbow != null && _shoulder != null && _ikFrame != Time.frameCount)
-            {
-                var target = WristPosition(seconds);
-                for (var i = 0; i < 4; i++) { AimJoint(_elbow, target); AimJoint(_shoulder, target); }
-            }
-            if (_hand != null) _hand.rotation = WristRotation(seconds);
-            // Bottle stays attached to the palm using native coordinates: it never slides independently through the hand.
         }
 
         public void Tick(float seconds)
@@ -254,12 +380,6 @@ namespace ExoddusMod.Plugin.Features
                     }
                 });
             }
-        }
-        private void AimJoint(Transform joint, Vector3 target)
-        {
-            var from = _hand.position - joint.position; var to = target - joint.position;
-            if (from.sqrMagnitude > 0.00001f && to.sqrMagnitude > 0.00001f)
-                joint.rotation = Quaternion.FromToRotation(from, to) * joint.rotation;
         }
         public static bool NeedsRestore(global::Character character) => _restoreIK != null && character == _restoreIK;
         public static void RestoreIK(global::Character character, int layer)

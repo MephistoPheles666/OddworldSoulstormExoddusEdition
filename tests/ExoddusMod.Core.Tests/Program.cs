@@ -69,7 +69,7 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     for (var i = 0; i < 120; i++) b.Step(System.Numerics.Vector2.One, 1f / 60f);
     Check(b.Velocity.Length() <= 1.00001f);
     b.Reset(); Check(b.Velocity == System.Numerics.Vector2.Zero);
-    Check(GasMotion.DrinkLift(0f) == 0f && GasMotion.DrinkLift(0.7f) == 1f);
+    Check(GasMotion.DrinkLift(0f) == 0f && GasMotion.DrinkLift(0.9f) == 1f);
     Check(GasMotion.DrinkLift(BrewFartCycle.DrinkSeconds) == 0f);
 }
 
@@ -110,6 +110,25 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
             Check(a.Size >= 0.22f && a.Size <= 0.32f && a.Alpha >= 0f && a.Alpha <= 0.046f);
             Check(System.Numerics.Vector3.Distance(a.Position, GasWisp.At(i, t + 0.01f).Position) < 0.002f);
         }
+}
+
+// An authored drinking arm keeps both segment lengths, a fixed bend side and anatomical flexion limits.
+{
+    foreach (var target in new[] { new System.Numerics.Vector3(0.25f,0.2f,0.03f), new System.Numerics.Vector3(-0.25f,0.2f,0.03f),
+        new System.Numerics.Vector3(0f,1f,0f), System.Numerics.Vector3.Zero })
+    {
+        var arm = DrinkArm.Solve(System.Numerics.Vector3.Zero, target, new System.Numerics.Vector3(0f,-1f,0.35f), 0.24f,0.23f);
+        Check(Math.Abs(arm.Elbow.Length()-0.24f) < 0.0001f);
+        Check(Math.Abs(System.Numerics.Vector3.Distance(arm.Elbow,arm.Wrist)-0.23f) < 0.0001f);
+        Check(arm.BendDegrees >= 19.99f && arm.BendDegrees <= 140.01f);
+    }
+    var previous = DrinkArm.Solve(System.Numerics.Vector3.Zero,new System.Numerics.Vector3(0.23f,0.19f,0f),new System.Numerics.Vector3(0f,-1f,0.35f),0.24f,0.23f);
+    for (var i=1;i<=100;i++)
+    {
+        var next = DrinkArm.Solve(System.Numerics.Vector3.Zero,new System.Numerics.Vector3(0.23f+i*0.0002f,0.19f,0f),new System.Numerics.Vector3(0f,-1f,0.35f),0.24f,0.23f);
+        Check(System.Numerics.Vector3.Distance(previous.Elbow,next.Elbow)<0.001f);
+        previous=next;
+    }
 }
 
 // CallGate_PassesFirstNThenThrottles

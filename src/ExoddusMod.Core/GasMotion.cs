@@ -19,8 +19,8 @@ namespace ExoddusMod.Core
         public void Reset() => Velocity = Vector2.Zero;
         public static float DrinkLift(float seconds)
         {
-            var rise = Smooth(Math.Clamp(seconds / 0.55f, 0f, 1f));
-            var lower = Smooth(Math.Clamp((BrewFartCycle.DrinkSeconds - seconds) / 0.45f, 0f, 1f));
+            var rise = Smooth(Math.Clamp(seconds / 0.75f, 0f, 1f));
+            var lower = Smooth(Math.Clamp((BrewFartCycle.DrinkSeconds - seconds) / 0.55f, 0f, 1f));
             return rise * lower;
         }
         private static float Smooth(float value) => value * value * (3f - 2f * value);
