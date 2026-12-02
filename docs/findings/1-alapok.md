@@ -387,3 +387,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A képkockánként versengő IK/CCD helyett egyszer kiszámított, helyi csontforgatások közötti FK-emelés. Analitikus kétcsontos megoldó, 20–140 fokos könyökhajlítás, csukló/kar elfordulási korlátok; nincs felhalmozódó forgatás. Az emelés 0,75 s, visszaengedés 0,55 s.
 - A palack nyakát a mintavételezett hüvelyk- és mutatóujj közé illeszti. A száj előtti célpont a skinnelt fej mért felszínén kívül van; a jelölt mozdulatok útja fejközeli ütközésvizsgálatot kap. Fej, nyak és törzshorgonyok rögzítve, a jobb kéz Unity IK-súlyai az ivás alatt nullák. Ha nincs megfelelő póz, naplózott megszakítás történik.
 - Ellenőrzés: Core OK (szegmenshossz, könyökkorlát, folytonosság), Release 0 hiba / 0 figyelmeztetés, hook-kapu 105 célpont / 0 veszélyes megosztás, Python eszköztesztek 10/10. A palack illeszkedése, a természetes mozgás és a hang hallható eredménye játékban még nem igazolt.
+
+
+## 29. F1 letiltás javítása (2026-12-02)
+
+- A session-20261202-180048.log igazolja: a fogás és a fej felszínmérése sikeres, de minden pózjelölt elutasítása után No bounded drinking arm pose found kivétel letiltotta a funkciót a teljes sessionre.
+- A jelöltek most először a megadott helyi forgatási korlátokra szorulnak, majd a fejbe lógás, szájhoz mért eltérés és csuklóeltérés alapján rangsorolódnak. Az el nem érhető ideális célpont önmagában nem törli az összes jelöltet. A legjobb jelölt hibaméretei naplózva; az eredmény vizuális megfelelősége továbbra is játékpróba tárgya.
+- A várt ivás-előkészítési InvalidOperationException csak az aktuális kísérletet állítja le, az F1-et nem tiltja le. Sikertelen előkészítés nem fogyaszt palackot.
+- Ellenőrzés: Release 0 hiba / 0 figyelmeztetés, Core OK, hook-kapu 105 célpont / 0 veszélyes megosztás. Játékban még nem tesztelt.

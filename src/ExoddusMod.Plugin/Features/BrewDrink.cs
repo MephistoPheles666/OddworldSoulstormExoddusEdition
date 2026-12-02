@@ -259,6 +259,8 @@ namespace ExoddusMod.Plugin.Features
             var best = float.PositiveInfinity;
             var bestWrist = 0f;
             var bestBend = 0f;
+            var bestMouthError = 0f;
+            var bestPenetration = 0f;
             try
             {
                 // Bottle roll is free. Choose it ONCE to keep the wrist near the authored grip, not twist the elbow.
@@ -272,42 +274,47 @@ namespace ExoddusMod.Plugin.Features
                         var wristRotation = bottleRotation * Quaternion.Inverse(_bottleInHandRotation);
                         var target = Mouth - wristRotation * Vector3.Scale(_hand.lossyScale, _tipInHand);
                         var solve = DrinkArm.Solve(N(_shoulder.position), N(target), N(pole), upper, lower);
-                        if (Vector3.Distance(U(solve.Wrist), target) > 0.015f) continue;
                         PlaceArm(U(solve.Elbow), U(solve.Wrist));
                         _hand.rotation = wristRotation;
+                        // Clamp each candidate rather than rejecting every pose when the grip cannot reach the lips.
+                        // The fixed FK path still uses shortest-arc interpolation and cannot accumulate rotations.
+                        _shoulder.localRotation = Quaternion.RotateTowards(_rest[_shoulder], _shoulder.localRotation, 135f);
+                        _elbow.localRotation = Quaternion.RotateTowards(_rest[_elbow], _elbow.localRotation, 145f);
+                        _hand.localRotation = Quaternion.RotateTowards(_rest[_hand], _hand.localRotation, 95f);
                         var wristAngle = Quaternion.Angle(_sourceArm[_hand], _hand.localRotation);
                         var shoulderAngle = Quaternion.Angle(_rest[_shoulder], _shoulder.localRotation);
-                        var idleWristAngle = Quaternion.Angle(_rest[_hand], _hand.localRotation);
-                        var elbowLocalAngle = Quaternion.Angle(_rest[_elbow], _elbow.localRotation);
-                        if (wristAngle > 65f || idleWristAngle > 95f || elbowLocalAngle > 145f || shoulderAngle > 135f) continue;
-                        var score = wristAngle * wristAngle + shoulderAngle * shoulderAngle * 0.1f + Mathf.Abs(tilt + 0.3f) * 10f;
-                        if (score >= best) continue;
+                        var mouthError = Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), Mouth);
                         var upperPose = _shoulder.localRotation; var lowerPose = _elbow.localRotation; var wristPose = _hand.localRotation;
-                        if (!PathClearsHead(upperPose, lowerPose, wristPose)) continue;
-                        // Validation ends at the same final keyframe.
+                        var penetration = PathHeadPenetration(upperPose, lowerPose, wristPose);
+                        // Head clearance takes precedence; reach and native wrist comfort rank the remaining candidates.
+                        var score = penetration * 1000000f + mouthError * 10000f
+                            + wristAngle * wristAngle * 0.01f + shoulderAngle * shoulderAngle * 0.001f;
+                        if (score >= best) continue;
                         best = score; bestWrist = wristAngle; bestBend = solve.BendDegrees;
+                        bestMouthError = mouthError; bestPenetration = penetration;
                         foreach (var bone in new[] { _shoulder, _elbow, _hand }) _sipArm[bone] = bone.localRotation;
                     }
                 if (_sipArm.Count != 3) throw new InvalidOperationException("No bounded drinking arm pose found");
-                Probe.Note($"BREWFART sip keyframe: elbow={bestBend:F1} degrees, wrist deviation={bestWrist:F1}; single FK path");
+                Probe.Note($"BREWFART sip keyframe: elbow={bestBend:F1} degrees, wrist deviation={bestWrist:F1}, mouth error={bestMouthError:F3}, head clearance deficit={bestPenetration:F3}; ranked bounded FK path");
             }
             finally { foreach (var bone in new[] { _shoulder, _elbow, _hand }) bone.localRotation = _rest[bone]; }
         }
-        private bool PathClearsHead(Quaternion upper, Quaternion lower, Quaternion wrist)
+        private float PathHeadPenetration(Quaternion upper, Quaternion lower, Quaternion wrist)
         {
             var centre = _head.TransformPoint(_headGuardCentre);
+            var penetration = 0f;
             for (var sample = 0; sample <= 10; sample++)
             {
                 var t = sample / 10f;
                 _shoulder.localRotation = Quaternion.Slerp(_rest[_shoulder], upper, t);
                 _elbow.localRotation = Quaternion.Slerp(_rest[_elbow], lower, t);
                 _hand.localRotation = Quaternion.Slerp(_rest[_hand], wrist, t);
-                if (Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), centre) < _headGuardRadius + 0.004f
-                    || Vector3.Distance(_bottle.transform.TransformPoint(_neckPoint), centre) < _headGuardRadius + 0.01f
-                    || Vector3.Distance(_bottle.transform.TransformPoint(_bodyCentre), centre) < _headGuardRadius + _bodyRadius)
-                    return false;
+                penetration = Mathf.Max(penetration, Mathf.Max(
+                    _headGuardRadius + 0.004f - Vector3.Distance(_bottle.transform.TransformPoint(_bottleTip), centre), Mathf.Max(
+                    _headGuardRadius + 0.01f - Vector3.Distance(_bottle.transform.TransformPoint(_neckPoint), centre),
+                    _headGuardRadius + _bodyRadius - Vector3.Distance(_bottle.transform.TransformPoint(_bodyCentre), centre))));
             }
-            return true;
+            return penetration;
         }
         private void PlaceArm(Vector3 elbow, Vector3 wrist)
         {

@@ -109,7 +109,12 @@ namespace ExoddusMod.Plugin.Features
                 {
                     _abe = abe;
                     try { _drink = new BrewDrink(abe, manager); }
-                    catch { Reset(); throw; }
+                    catch (InvalidOperationException e)
+                    {
+                        Reset();
+                        Probe.Note($"BREWFART drink setup cancelled; F1 remains available: {e.Message}");
+                        return;
+                    }
                     Probe.Note("BREWFART drinking one Brew bottle");
                 }
             }
