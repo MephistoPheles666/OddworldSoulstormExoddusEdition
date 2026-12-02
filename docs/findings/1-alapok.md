@@ -370,3 +370,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Spirit orb: a natív PlayerEnter által indított konkrét esemény a metadata alapján Play_abe_posetion_Orb; csak ennek Stop művelete fut a felhő átvételekor a gömb saját hangforrásán.
 - A palack fogyása az előző build tesztnaplójában igazolt; a kézi átvétel és hosszú lenyomásos robbanás útvonalát nem változtattuk.
 - Új teszt a pamacsok térfogat-, méret-, alfa- és folytonossági korlátaira hosszú időn át. A javítás játékbeli kinézete és hallhatósága még nem tesztelt.
+
+## 27. Natív palackfogás és fejzár, nagyobb pamacs, töltéshang
+
+- A tulajdonos szerint a kéz továbbra sem markol, a palack átlóg, Abe nézelődik. A felhő kicsit nagyobb/áttetszőbb legyen, a hosszú robbantási lenyomáshoz slig-robbanás előtti hang kell.
+- Natív bizonyíték: Abe.InitProjectile jobb kézhez rögzít; helyi eltolása ItemHandPositionOffset, X-forgatása -90°. A korábbi mod bal kézre épült. Az új kód a resources.assets-ben azonosított abe_throw_mid_idle klip rögzített mintájából veszi át a jobb kéz/ujjak fogását, és a natív csatlakozást használja. Az eredeti póz és animációesemény-kapcsoló a mintavétel után azonnal visszaáll.
+- Fej/nyak rögzítve az ivás alatt, a natív célzóréteg és AimControllerBasic.UpdateAim időlegesen elnyomva. A Shake-loop nincs lejátszva; a korábbi natív kézben tartott tárgy nem duplázza a vizuális palackot. Visszaállítás minden kilépési ágon.
+- Gáz 35%-kal nagyobb, pamacsalfa 0,025–0,045. A robbantási tartás Charging állapota a natív Play_vox_slig_possessed_pop hangot indítja, a Stop_vox_slig_possessed_pop állítja le. Mindkét név a PantsSlig natív metódusainak hívásaiból kiolvasva.
+- Core és fordítás rendben; natív megosztáskapu 105/0. Játékban még nem tesztelt javítás; a sampled grip változó ujjainak száma és a hanglejátszás sikere naplózott.

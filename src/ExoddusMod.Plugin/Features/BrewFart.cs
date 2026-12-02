@@ -29,6 +29,7 @@ namespace ExoddusMod.Plugin.Features
         private static Vector3 _manualLast;
         private static bool _installed;
         private static int _chantAction = -1;
+        private static GameObject _chargeActor;
 
         internal static bool UsingBall => _ball != null && Cycle.Phase == BrewFartPhase.Controlled;
         internal static string DrinkKey => _drinkKey == null ? "F1" : _drinkKey.Value.ToString().ToUpperInvariant();
@@ -39,6 +40,10 @@ namespace ExoddusMod.Plugin.Features
 
         public static void Install(Harmony harmony)
         {
+            harmony.Patch(AccessTools.Method(typeof(global::AimControllerBasic), "UpdateAim"),
+                prefix: new HarmonyMethod(typeof(BrewFart), nameof(BeforeNativeAim)));
+            harmony.Patch(AccessTools.Method(typeof(global::Character), "OddLateUpdate"),
+                postfix: new HarmonyMethod(typeof(BrewFart), nameof(AfterCharacterLateUpdate)));
             harmony.Patch(AccessTools.Method(typeof(global::Character), "OnAnimatorIK"),
                 postfix: new HarmonyMethod(typeof(BrewFart), nameof(AfterAnimatorIK)));
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "IdleExecute"),
@@ -154,6 +159,9 @@ namespace ExoddusMod.Plugin.Features
             }
         }
 
+        private static bool BeforeNativeAim(global::AimControllerBasic __instance)
+            => Cycle.Phase != BrewFartPhase.Drinking || __instance.m_Abe != _abe;
+
         private static bool BeforeIdle(global::Abe __instance)
             => __instance != _abe || Cycle.Phase != BrewFartPhase.Drinking;
 
@@ -250,7 +258,9 @@ namespace ExoddusMod.Plugin.Features
                 if (_chantAction < 0) throw new InvalidOperationException("Chant action not found");
                 var held = global::OddInput.player.GetButton(_chantAction);
                 if (Cycle.Expired) { Reset(); return false; }
-                if (Detonation.Step(held, Time.deltaTime)) { Detonate(); return false; }
+                var explode = Detonation.Step(held, Time.deltaTime);
+                UpdateChargeSound(Detonation.Charging, __instance.gameObject);
+                if (explode) { Detonate(); return false; }
                 var raw = global::OddInput.Cached.PossessionBall.Move;
                 var eased = Motion.Step(new System.Numerics.Vector2(raw.x, raw.y), Time.deltaTime);
                 global::OddInput.Cached.PossessionBall.Move = new Vector2(eased.X, eased.Y);
@@ -283,6 +293,7 @@ namespace ExoddusMod.Plugin.Features
 
         private static void Detonate()
         {
+            StopChargeSound();
             var ball = _ball;
             var at = ball.transform.position;
             var source = _abe.gameObject;
@@ -304,6 +315,7 @@ namespace ExoddusMod.Plugin.Features
 
         private static void Clear(bool endFlight)
         {
+            StopChargeSound();
             var ball = _ball;
             _ball = null;
             Cycle.Reset();
@@ -326,6 +338,31 @@ namespace ExoddusMod.Plugin.Features
             foreach (var (item, enabled) in Hidden) if (item != null) item.enabled = enabled;
             foreach (var (item, enabled) in Lights) if (item != null) item.enabled = enabled;
             Hidden.Clear(); Lights.Clear();
+        }
+
+        private static void UpdateChargeSound(bool charging, GameObject actor)
+        {
+            if (!charging) { StopChargeSound(); return; }
+            if (_chargeActor == actor) return;
+            StopChargeSound();
+            _chargeActor = actor;
+            Guard.Run("BrewGasChargeSound", () =>
+            {
+                var played = global::AudioWrapper.PostEvent("Play_vox_slig_possessed_pop", actor);
+                Probe.Note($"BREWFART slig pre-explosion sound started: {played}");
+            });
+        }
+        private static void StopChargeSound()
+        {
+            var actor = _chargeActor;
+            _chargeActor = null;
+            if (actor != null) Guard.Run("BrewGasChargeSound", () =>
+                global::AudioWrapper.PostEvent("Stop_vox_slig_possessed_pop", actor));
+        }
+        private static void AfterCharacterLateUpdate(global::Character __instance)
+        {
+            if (Cycle.Phase == BrewFartPhase.Drinking && __instance == _abe && _drink != null)
+                Guard.Run(Feature, () => _drink.Pose(Cycle.Elapsed));
         }
 
         private static void AfterAnimatorIK(global::Character __instance, int nLayer)

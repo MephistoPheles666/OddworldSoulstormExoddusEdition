@@ -77,11 +77,14 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
 {
     var hold = new GasDetonationHold();
     Check(!hold.Step(true, 2f));
+    Check(!hold.Charging);
     Check(!hold.Step(false, 0.01f));
     Check(!hold.Step(true, 0.4f));
+    Check(hold.Charging);
     Check(!hold.Step(false, 0.01f));
     Check(!hold.Step(true, 0.4f));
     Check(hold.Step(true, 0.41f));
+    Check(!hold.Charging);
     Check(!hold.Step(true, 10f));
     hold.Reset();
     Check(!hold.Step(true, 10f));
@@ -103,8 +106,8 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
         foreach (var t in new[] { 0f, 0.5f, 3f, 30f, 1000f })
         {
             var a = GasWisp.At(i, t);
-            Check(Math.Abs(a.Position.X) <= 0.091f && Math.Abs(a.Position.Y) <= 0.056f && Math.Abs(a.Position.Z) <= 0.036f);
-            Check(a.Size >= 0.16f && a.Size <= 0.24f && a.Alpha >= 0f && a.Alpha <= 0.061f);
+            Check(Math.Abs(a.Position.X) <= 0.123f && Math.Abs(a.Position.Y) <= 0.076f && Math.Abs(a.Position.Z) <= 0.049f);
+            Check(a.Size >= 0.22f && a.Size <= 0.32f && a.Alpha >= 0f && a.Alpha <= 0.046f);
             Check(System.Numerics.Vector3.Distance(a.Position, GasWisp.At(i, t + 0.01f).Position) < 0.002f);
         }
 }

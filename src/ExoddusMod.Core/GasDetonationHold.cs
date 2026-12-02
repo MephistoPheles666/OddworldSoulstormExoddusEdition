@@ -9,6 +9,7 @@ namespace ExoddusMod.Core
         private bool _needsRelease = true;
         private bool _fired;
         private float _held;
+        public bool Charging => !_needsRelease && !_fired && _held > 0f;
         public void Reset() { _needsRelease = true; _fired = false; _held = 0f; }
         public bool Step(bool pressed, float seconds)
         {
