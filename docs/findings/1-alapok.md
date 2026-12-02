@@ -344,3 +344,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Várakozási idő 20 s, vezérlési idő legfeljebb 30 s játékidőben. Pause alatt megáll az időzítés. Halál/visszatöltés/pályaváltás: takarítás robbanás nélkül. Új mentési adatszerkezet nincs.
 - Ellenőrzés: Core konzolos tesztek OK, Python eszköztesztek 10/10; Release fordítás 0 hiba / 0 figyelmeztetés; hook-megosztási kapu 102 célpont, 0 veszélyes megosztás.
 - **Játékban még nem tesztelt prototípus.** Az ivás látványa, a részecskék/shader, tényleges input/kamera/visszatérés, robbanási sebzés és hang működését játékpróba igazolhatja. Részletek: docs/plans/2026-12-02-brew-fart.md.
+
+## 24. Ivás, füst és felhőirányítás javítása (2026-12-02)
+
+- Tulajdonosi teszt: a gáz robbanása jó; ivásmozdulat és ivóhang hiányzik; a saját zöld korong-részecskék nem megfelelőek; a vezérlés merev. A session-20261202-124818.log BREWFART sorai igazolják az ivás–felhő–megszállás–robbanás folyamatot, kivételt e funkciónál nem jeleztek.
+- Az egyetlen csont forgatása helyett natív Character.OnAnimatorIK utáni kéz-IK és kétízületes tartalék pózolás, a palack meshből mért hossztengelyével. Időzített natív Play_fleech_drink_quarma szürcsölés és palackkupak-hang.
+- A saját generált textúra kikerült. Natív füstbomba-részecskék vizuális másolata, saját másolt anyagok zöldre színezve. Erőforrások explicit takarítása minden kilépési ágon.
+- Exponenciálisan simított mozgás, fékezés és irányváltás; enyhe vizuális lebegés, a natív ütközés/robbanásközpont eltolása nélkül.
+- Fordítás 0 hiba/figyelmeztetés, Core-tesztek OK, Python 10/10, megosztottkód-kapu 103 célpont, 0 veszélyes. **Játékban még nem tesztelt javítás.** Külön ellenőrizendő a kéz/palack pozíció, a szürcsölés hallhatósága/hangzása, a ténylegesen választott füstprefab és a mozgás érzete.

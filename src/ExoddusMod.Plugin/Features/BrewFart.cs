@@ -18,14 +18,14 @@ namespace ExoddusMod.Plugin.Features
         private static ConfigEntry<KeyCode> _drinkKey;
         private static global::Abe _abe;
         private static global::PossessionJumpingBall _ball;
-        private static GameObject _cloud, _bottle;
-        private static Material _gasMaterial;
-        private static Texture2D _gasTexture;
+        private static GameObject _cloud;
+        private static BrewGasLook _gasLook;
+        private static BrewDrink _drink;
+        private static readonly GasMotion Motion = new GasMotion();
         private static readonly List<(Renderer Item, bool Enabled)> Hidden = new List<(Renderer, bool)>();
         private static readonly List<(Light Item, bool Enabled)> Lights = new List<(Light, bool)>();
         private static Vector3 _at;
         private static int _takeFrame;
-        private static Quaternion? _armRotation;
         private static bool _installed;
         private static int _chantAction = -1;
 
@@ -38,6 +38,8 @@ namespace ExoddusMod.Plugin.Features
 
         public static void Install(Harmony harmony)
         {
+            harmony.Patch(AccessTools.Method(typeof(global::Character), "OnAnimatorIK"),
+                postfix: new HarmonyMethod(typeof(BrewFart), nameof(AfterAnimatorIK)));
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "IdleExecute"),
                 prefix: new HarmonyMethod(typeof(BrewFart), nameof(BeforeIdle)));
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "GamespeakFartExecute"),
@@ -100,7 +102,7 @@ namespace ExoddusMod.Plugin.Features
                 if (Cycle.Drink(allowed, manager.GetPickUpNumber(global::ItemID.BrewBottle)))
                 {
                     _abe = abe;
-                    try { MakeBottle(manager); }
+                    try { _drink = new BrewDrink(abe, manager); }
                     catch { Reset(); throw; }
                     Probe.Note("BREWFART drinking one Brew bottle");
                 }
@@ -110,13 +112,13 @@ namespace ExoddusMod.Plugin.Features
             {
                 if (abe.ECurrentState != global::JAWStateMachine.SMStates.AbeIdle || !abe.OnGround)
                 { Reset(); return; }
-                PoseDrink();
+                _drink?.Tick(Cycle.Elapsed);
                 if (Cycle.Elapsed < BrewFartCycle.DrinkSeconds) return;
                 var manager = global::InventoryManager.Instance;
                 if (manager.GetPickUpNumber(global::ItemID.BrewBottle) < 1) { Reset(); return; }
                 manager.RemoveFromInventory(global::ItemID.BrewBottle, 1, false);
                 Cycle.FinishDrink();
-                DropBottle();
+                StopDrink();
                 abe.SetState(global::JAWStateMachine.SMStates.AbeGamespeakFart, false, false);
                 return;
             }
@@ -136,7 +138,13 @@ namespace ExoddusMod.Plugin.Features
                 { Reset(); return; }
                 _at = _ball.transform.position;
             }
-            if (_cloud != null) _cloud.transform.position = _at;
+            if (_cloud != null)
+            {
+                // Only the look floats; collisions and the blast centre stay on the native ball.
+                var t = Time.time;
+                var bob = Vector3.up * (0.055f * Mathf.Sin(t * 2.3f) + 0.025f * Mathf.Sin(t * 4.1f));
+                _cloud.transform.position = _at + bob;
+            }
         }
 
         private static bool BeforeIdle(global::Abe __instance)
@@ -148,7 +156,8 @@ namespace ExoddusMod.Plugin.Features
             try
             {
                 _at = __instance.transform.position + Vector3.up * 0.9f - __instance.GetFlatDirection() * 0.5f;
-                _cloud = MakeCloud(_at);
+                _gasLook = BrewGasLook.Make(_at);
+                _cloud = _gasLook.Root;
                 Cycle.ReleaseCloud();
                 Probe.Note("BREWFART cloud ready: hold Chant to possess it");
             }
@@ -165,6 +174,7 @@ namespace ExoddusMod.Plugin.Features
             if (fromCharacter != _abe || _cloud == null || !Cycle.Possess()) return;
             _ball = __instance;
             _takeFrame = Time.frameCount;
+            Motion.Reset();
         }
 
         private static void AfterBallStarts(global::PossessionJumpingBall __instance)
@@ -199,8 +209,15 @@ namespace ExoddusMod.Plugin.Features
                 var held = global::OddInput.player.GetButton(_chantAction);
                 if (Time.frameCount > _takeFrame + 1 && (!held || Cycle.Expired || global::OddInput.Cached.PossessionBall.Cancel))
                 { Detonate(); return false; }
-                __instance.UpdateSelfMotionDelta();
-                __instance.HandleTouchingBoundaries();
+                var raw = global::OddInput.Cached.PossessionBall.Move;
+                var eased = Motion.Step(new System.Numerics.Vector2(raw.x, raw.y), Time.deltaTime);
+                global::OddInput.Cached.PossessionBall.Move = new Vector2(eased.X, eased.Y);
+                try
+                {
+                    __instance.UpdateSelfMotionDelta();
+                    __instance.HandleTouchingBoundaries();
+                }
+                finally { global::OddInput.Cached.PossessionBall.Move = raw; }
                 return false; // no native character/possessable search for a gas cloud
             }
             catch (Exception e)
@@ -224,8 +241,10 @@ namespace ExoddusMod.Plugin.Features
             if (!Cycle.Detonate()) return;
             _ball = null; // native PlayerExit must not count this a second time
             RestoreBall();
-            if (_cloud != null) Object.Destroy(_cloud);
+            _gasLook?.Dispose();
+            _gasLook = null;
             _cloud = null;
+            Motion.Reset();
             _abe = null;
             ball.EndBallPossession(false);
             SpawnBlast(at, source);
@@ -241,9 +260,11 @@ namespace ExoddusMod.Plugin.Features
             _ball = null;
             Cycle.Reset();
             RestoreBall();
-            DropBottle();
-            if (_cloud != null) Object.Destroy(_cloud);
+            StopDrink();
+            _gasLook?.Dispose();
+            _gasLook = null;
             _cloud = null;
+            Motion.Reset();
             _abe = null;
             if (endFlight && ball != null && ball.gameObject.activeInHierarchy && !ball.timedOut
                 && global::App.getInstance() != null && !global::App.getInstance().IsLoading && global::App.Player == ball)
@@ -257,103 +278,21 @@ namespace ExoddusMod.Plugin.Features
             Hidden.Clear(); Lights.Clear();
         }
 
-        // A visual-only bottle. Its gameplay components never wake up and it cannot throw, spill or save itself.
-        private static void MakeBottle(global::InventoryManager manager)
+        private static void AfterAnimatorIK(global::Character __instance, int nLayer)
         {
-            var definition = manager.GetItemDefinitionByItemID(global::ItemID.BrewBottle);
-            if (definition == null || definition.prefab == null || _abe.m_LeftHand == null) return;
-            var holder = new GameObject("Exoddus drink bottle holder");
-            holder.SetActive(false);
-            try
+            if (__instance != _abe && !BrewDrink.NeedsRestore(__instance)) return;
+            Guard.Run(Feature, () =>
             {
-                _bottle = Object.Instantiate(definition.prefab, holder.transform);
-                for (var pass = 0; pass < 2; pass++)
-                    foreach (var part in _bottle.GetComponentsInChildren<Component>(true).Reverse())
-                    {
-                        if (part == null) continue;
-                        var type = part.GetIl2CppType().Name;
-                        if (type == "Transform" || type == "MeshFilter" || type == "MeshRenderer" || type == "SkinnedMeshRenderer") continue;
-                        Object.DestroyImmediate(part);
-                    }
-                _bottle.transform.SetParent(_abe.m_LeftHand, false);
-                _bottle.transform.localPosition = Vector3.zero;
-                _bottle.transform.localRotation = Quaternion.identity;
-                foreach (var renderer in _bottle.GetComponentsInChildren<Renderer>(true)) renderer.enabled = true;
-                _bottle.SetActive(true);
-            }
-            finally { Object.Destroy(holder); }
+                BrewDrink.RestoreIK(__instance, nLayer);
+                if (Cycle.Phase == BrewFartPhase.Drinking && _drink != null && __instance == _abe)
+                    _drink.ApplyIK(__instance, nLayer, Cycle.Elapsed);
+            });
         }
 
-        // A short procedural drinking gesture; the game contains no native Abe drinking state.
-        private static void PoseDrink()
+        private static void StopDrink()
         {
-            if (_abe.m_LeftArm == null || _abe.m_LeftHand == null || _abe.Head == null) return;
-            var arm = _abe.m_LeftArm;
-            if (!_armRotation.HasValue) _armRotation = arm.localRotation;
-            var mouth = _abe.Head.position + _abe.transform.forward * 0.12f;
-            var from = _abe.m_LeftHand.position - arm.position;
-            var to = mouth - arm.position;
-            var weight = Mathf.Clamp01(Cycle.Elapsed / 0.3f) * Mathf.Clamp01((BrewFartCycle.DrinkSeconds - Cycle.Elapsed) / 0.2f);
-            arm.rotation = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), weight) * arm.rotation;
-            if (_bottle != null) _bottle.transform.rotation = Quaternion.LookRotation(Vector3.up, _abe.transform.forward)
-                * Quaternion.Euler(0f, 0f, -55f * weight);
-        }
-
-        private static void DropBottle()
-        {
-            if (_bottle != null) Object.Destroy(_bottle);
-            _bottle = null;
-            if (_armRotation.HasValue && _abe != null && _abe.m_LeftArm != null) _abe.m_LeftArm.localRotation = _armRotation.Value;
-            _armRotation = null;
-        }
-
-        private static GameObject MakeCloud(Vector3 at)
-        {
-            var go = new GameObject("Exoddus possessable brew fart");
-            try
-            {
-                go.transform.position = at;
-                var system = go.AddComponent<ParticleSystem>();
-                system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = system.main;
-                main.loop = true;
-                main.startLifetime = 1.2f;
-                main.startSpeed = 0.1f;
-                main.startSize = 0.65f;
-                main.startColor = new Color(0.35f, 0.9f, 0.12f, 0.55f);
-                // A new Unity particle system simulates in local space by default.
-                main.maxParticles = 48;
-                var emission = system.emission;
-                emission.rateOverTime = 20f;
-                var shape = system.shape;
-                shape.shapeType = ParticleSystemShapeType.Sphere;
-                go.transform.localScale = Vector3.one * 0.5f;
-                var renderer = system.GetComponent<ParticleSystemRenderer>();
-                renderer.sharedMaterial = GasMaterial();
-                renderer.maxParticleSize = 0.15f;
-                system.Simulate(0.5f, true, true, true);
-                system.Play(true);
-                return go;
-            }
-            catch { Object.Destroy(go); throw; }
-        }
-
-        private static Material GasMaterial()
-        {
-            if (_gasMaterial != null) return _gasMaterial;
-            var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Particles/Standard Unlit") ?? Shader.Find("UI/Default");
-            if (shader == null) throw new InvalidOperationException("No transparent gas shader available");
-            _gasTexture = new Texture2D(32, 32, TextureFormat.RGBA32, false);
-            for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++)
-            {
-                var dx = (x - 15.5f) / 15.5f; var dy = (y - 15.5f) / 15.5f;
-                var alpha = Mathf.Clamp01(1f - dx * dx - dy * dy);
-                _gasTexture.SetPixel(x, y, new Color(1f, 1f, 1f, alpha * alpha));
-            }
-            _gasTexture.Apply();
-            _gasMaterial = new Material(shader);
-            _gasMaterial.mainTexture = _gasTexture;
-            return _gasMaterial;
+            _drink?.Dispose();
+            _drink = null;
         }
 
         private static void SpawnBlast(Vector3 at, GameObject source)

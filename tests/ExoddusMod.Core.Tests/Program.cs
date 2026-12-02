@@ -51,6 +51,28 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(!HelpText.Lines(true, true, true, true, status).Any(line => line.Text.Contains("Drink Brew")));
 }
 
+// Gas has inertia without diagonal speed boosts, and responds consistently at 30/60 Hz.
+{
+    var a = new GasMotion();
+    var b = new GasMotion();
+    var first = a.Step(System.Numerics.Vector2.UnitX, 1f / 60f);
+    Check(first.X > 0f && first.X < 0.2f);
+    for (var i = 1; i < 60; i++) a.Step(System.Numerics.Vector2.UnitX, 1f / 60f);
+    for (var i = 0; i < 30; i++) b.Step(System.Numerics.Vector2.UnitX, 1f / 30f);
+    Check(System.Numerics.Vector2.Distance(a.Velocity, b.Velocity) < 0.00001f);
+    var reversed = a.Step(-System.Numerics.Vector2.UnitX, 1f / 60f);
+    Check(reversed.X > 0f); // no instant direction snap
+    var coast = a.Step(System.Numerics.Vector2.Zero, 1f / 60f);
+    Check(coast.X > 0f && coast.X < reversed.X);
+    for (var i = 0; i < 180; i++) a.Step(System.Numerics.Vector2.Zero, 1f / 60f);
+    Check(a.Velocity == System.Numerics.Vector2.Zero);
+    for (var i = 0; i < 120; i++) b.Step(System.Numerics.Vector2.One, 1f / 60f);
+    Check(b.Velocity.Length() <= 1.00001f);
+    b.Reset(); Check(b.Velocity == System.Numerics.Vector2.Zero);
+    Check(GasMotion.DrinkLift(0f) == 0f && GasMotion.DrinkLift(0.7f) == 1f);
+    Check(GasMotion.DrinkLift(BrewFartCycle.DrinkSeconds) == 0f);
+}
+
 // CallGate_PassesFirstNThenThrottles
 {
     var g = new CallGate(2, 1.0);
