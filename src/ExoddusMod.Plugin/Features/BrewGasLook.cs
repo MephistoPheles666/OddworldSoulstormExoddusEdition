@@ -43,7 +43,7 @@ namespace ExoddusMod.Plugin.Features
                 emission.enabled = false;
                 var renderer = system.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Billboard;
-                renderer.maxParticleSize = 0.04f;
+                renderer.maxParticleSize = 0.045f;
                 var material = new Material(shader);
                 look._materials.Add(material);
                 var mask = look.WhiteMask(image);
@@ -52,14 +52,14 @@ namespace ExoddusMod.Plugin.Features
                 if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", Color.white);
                 renderer.sharedMaterial = material;
                 system.Play(true);
-                look.Tick(Time.time);
+                look.Tick(Time.time, 0f);
                 Probe.Note($"BREWFART gas texture source={original.name}, texture={image.name}; eight bounded wisps, no inherited steam motion");
                 return look;
             }
             catch { look.Dispose(); throw; }
         }
 
-        public void Tick(float seconds)
+        public void Tick(float seconds, float opacity)
         {
             if (_system == null) return;
             for (var i = 0; i < GasWisp.Count; i++)
@@ -72,7 +72,7 @@ namespace ExoddusMod.Plugin.Features
                     startLifetime = 10f,
                     remainingLifetime = 10f,
                     startSize = point.Size,
-                    startColor = new Color32(166, 255, 71, (byte)(255f * point.Alpha)),
+                    startColor = new Color32(166, 255, 71, (byte)(255f * point.Alpha * Mathf.Clamp01(opacity))),
                     rotation = point.Rotation,
                 };
             }

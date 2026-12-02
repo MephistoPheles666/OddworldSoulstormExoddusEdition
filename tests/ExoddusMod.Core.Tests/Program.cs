@@ -106,8 +106,8 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
         foreach (var t in new[] { 0f, 0.5f, 3f, 30f, 1000f })
         {
             var a = GasWisp.At(i, t);
-            Check(Math.Abs(a.Position.X) <= 0.123f && Math.Abs(a.Position.Y) <= 0.076f && Math.Abs(a.Position.Z) <= 0.049f);
-            Check(a.Size >= 0.22f && a.Size <= 0.32f && a.Alpha >= 0f && a.Alpha <= 0.046f);
+            Check(Math.Abs(a.Position.X) <= 0.136f && Math.Abs(a.Position.Y) <= 0.084f && Math.Abs(a.Position.Z) <= 0.054f);
+            Check(a.Size >= 0.245f && a.Size <= 0.353f && a.Alpha >= 0f && a.Alpha <= 0.046f);
             Check(System.Numerics.Vector3.Distance(a.Position, GasWisp.At(i, t + 0.01f).Position) < 0.002f);
         }
 }
@@ -1158,6 +1158,24 @@ Check(!ForegroundAim.Active(true, true, false));
 {
     Check(EffectParts.IsFlash("FX_Flash_Bright") && EffectParts.IsFlash("screen_glow") && EffectParts.IsFlash("LensFlare"));
     Check(!EffectParts.IsFlash("Sparks") && !EffectParts.IsFlash("Smoke_Puff"));
+}
+
+
+
+// Natural expiry fades smoothly; taking control keeps the existing appearance age.
+{
+    Check(GasWisp.Visibility(0f, 20f, false) == 0f);
+    Check(GasWisp.Visibility(0.225f, 19f, false) > 0.49f && GasWisp.Visibility(0.225f, 19f, false) < 0.51f);
+    Check(GasWisp.Visibility(1f, 19f, false) == 1f);
+    Check(GasWisp.Visibility(19.55f, 0.45f, false) > 0.49f && GasWisp.Visibility(19.55f, 0.45f, false) < 0.51f);
+    Check(GasWisp.Visibility(20f, 0f, false) == 0f);
+    Check(GasWisp.Visibility(5f, 0f, true) == 1f);
+    for (var t = 0f; t <= 20f; t += 0.01f)
+    {
+        var a = GasWisp.Visibility(t, 20f-t, false);
+        var b = GasWisp.Visibility(t+0.01f, 20f-t-0.01f, false);
+        Check(a >= 0f && a <= 1f && Math.Abs(a-b) < 0.035f);
+    }
 }
 
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");

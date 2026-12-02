@@ -231,7 +231,7 @@ namespace ExoddusMod.Plugin.Features
                 finally { Object.Destroy(baked); }
             }
             if (points == 0) throw new InvalidOperationException("No mouth-height head surface found; drink pose not applied");
-            var lip = head + Vector3.up * (mouthY - head.y) + forward * (front + 0.025f);
+            var lip = head + Vector3.up * (mouthY - head.y - 0.025f) + forward * (front + 0.010f);
             _mouthInHead = _head.InverseTransformPoint(lip);
             _headGuardCentre = _head.InverseTransformPoint(head + Vector3.up * (mouthY - head.y) + forward * front * 0.2f);
             _headGuardRadius = Mathf.Clamp(front * 0.8f, 0.1f, 0.18f);
@@ -287,7 +287,7 @@ namespace ExoddusMod.Plugin.Features
                         var upperPose = _shoulder.localRotation; var lowerPose = _elbow.localRotation; var wristPose = _hand.localRotation;
                         var penetration = PathHeadPenetration(upperPose, lowerPose, wristPose);
                         // Head clearance takes precedence; reach and native wrist comfort rank the remaining candidates.
-                        var score = penetration * 1000000f + mouthError * 10000f
+                        var score = penetration * 1000000f + mouthError * 20000f
                             + wristAngle * wristAngle * 0.01f + shoulderAngle * shoulderAngle * 0.001f;
                         if (score >= best) continue;
                         best = score; bestWrist = wristAngle; bestBend = solve.BendDegrees;

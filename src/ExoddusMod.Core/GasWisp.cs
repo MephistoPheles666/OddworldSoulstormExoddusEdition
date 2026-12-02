@@ -8,7 +8,12 @@ namespace ExoddusMod.Core
     public static class GasWisp
     {
         public const int Count = 8;
-        public const float Scale = 1.35f;
+        public const float Scale = 1.5f;
+        public static float Visibility(float age, float remaining, bool controlled)
+        {
+            float Smooth(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - 2f * x); }
+            return Smooth(age / 0.45f) * (controlled ? 1f : Smooth(remaining / 0.9f));
+        }
         public static WispPoint At(int index, float seconds)
         {
             var phase = index * 2.399963f;

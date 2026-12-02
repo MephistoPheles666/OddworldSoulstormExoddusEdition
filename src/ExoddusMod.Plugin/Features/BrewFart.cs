@@ -30,6 +30,8 @@ namespace ExoddusMod.Plugin.Features
         private static bool _installed;
         private static int _chantAction = -1;
         private static GameObject _chargeActor;
+        private static float _cloudAge;
+        private static bool _earlyLaugh;
 
         internal static bool UsingBall => _ball != null && Cycle.Phase == BrewFartPhase.Controlled;
         internal static string DrinkKey => _drinkKey == null ? "F1" : _drinkKey.Value.ToString().ToUpperInvariant();
@@ -48,6 +50,8 @@ namespace ExoddusMod.Plugin.Features
                 postfix: new HarmonyMethod(typeof(BrewFart), nameof(AfterAnimatorIK)));
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "IdleExecute"),
                 prefix: new HarmonyMethod(typeof(BrewFart), nameof(BeforeIdle)));
+            harmony.Patch(AccessTools.Method(typeof(global::Abe), "SpeakLaugh"),
+                prefix: new HarmonyMethod(typeof(BrewFart), nameof(BeforeLaugh)));
             harmony.Patch(AccessTools.Method(typeof(global::Abe), "GamespeakFartExecute"),
                 postfix: new HarmonyMethod(typeof(BrewFart), nameof(AfterFart)));
             harmony.Patch(AccessTools.Method(typeof(global::PossessionJumpingBall), "Reinit"),
@@ -108,6 +112,7 @@ namespace ExoddusMod.Plugin.Features
                 if (Cycle.Drink(allowed, manager.GetPickUpNumber(global::ItemID.BrewBottle)))
                 {
                     _abe = abe;
+                    _earlyLaugh = false;
                     try { _drink = new BrewDrink(abe, manager); }
                     catch (InvalidOperationException e)
                     {
@@ -160,8 +165,23 @@ namespace ExoddusMod.Plugin.Features
                 var t = Time.time;
                 var bob = Vector3.up * (0.055f * Mathf.Sin(t * 2.3f) + 0.025f * Mathf.Sin(t * 4.1f));
                 _cloud.transform.position = _at + bob;
-                _gasLook?.Tick(t);
+                _cloudAge += Time.deltaTime;
+                if (!_earlyLaugh && _cloudAge >= 0.15f && abe.ECurrentState == global::JAWStateMachine.SMStates.AbeGamespeakFart)
+                {
+                    abe.SpeakLaugh();
+                    _earlyLaugh = true; // Suppress the later duplicate animation event for this fart only.
+                }
+                _gasLook?.Tick(t, GasWisp.Visibility(_cloudAge,
+                    BrewFartCycle.WaitingSeconds - Cycle.Elapsed, Cycle.Phase == BrewFartPhase.Controlled));
             }
+        }
+
+        private static bool BeforeLaugh(global::Abe __instance)
+        {
+            if (__instance != _abe || __instance.ECurrentState != global::JAWStateMachine.SMStates.AbeGamespeakFart) return true;
+            if (_earlyLaugh) return false;
+            _earlyLaugh = true; // An earlier native event also counts; never play two laughs for one fart.
+            return true;
         }
 
         private static bool BeforeNativeAim(global::AimControllerBasic __instance)
@@ -175,6 +195,7 @@ namespace ExoddusMod.Plugin.Features
             if (__instance != _abe || Cycle.Phase != BrewFartPhase.Farting || !__instance.m_bFartMessageSent) return;
             try
             {
+                _cloudAge = 0f;
                 _at = __instance.transform.position + Vector3.up * 0.9f - __instance.GetFlatDirection() * 0.5f;
                 _gasLook = BrewGasLook.Make(_at);
                 _cloud = _gasLook.Root;
@@ -324,6 +345,8 @@ namespace ExoddusMod.Plugin.Features
             var ball = _ball;
             _ball = null;
             Cycle.Reset();
+            _cloudAge = 0f;
+            _earlyLaugh = false;
             _manualBall = null;
             Detonation.Reset();
             RestoreBall();

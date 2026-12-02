@@ -395,3 +395,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A jelöltek most először a megadott helyi forgatási korlátokra szorulnak, majd a fejbe lógás, szájhoz mért eltérés és csuklóeltérés alapján rangsorolódnak. Az el nem érhető ideális célpont önmagában nem törli az összes jelöltet. A legjobb jelölt hibaméretei naplózva; az eredmény vizuális megfelelősége továbbra is játékpróba tárgya.
 - A várt ivás-előkészítési InvalidOperationException csak az aktuális kísérletet állítja le, az F1-et nem tiltja le. Sikertelen előkészítés nem fogyaszt palackot.
 - Ellenőrzés: Release 0 hiba / 0 figyelmeztetés, Core OK, hook-kapu 105 célpont / 0 veszélyes megosztás. Játékban még nem tesztelt.
+
+
+## 30. Palack finomillesztése, gáz áttűnése és korábbi nevetés (2026-12-02)
+
+- Tulajdonosi játékpróba: az ivómozdulat már elfogadható, de az üveg szája lejjebb és közelebb legyen. A session-20261202-180423.log 0,033–0,060 m célponteltérést mutat.
+- A mért szájcél 0,025 m-rel lejjebb, az előre eltartás 0,025 helyett 0,010 m. A pózválasztásban a célponteltérés súlya kétszeres; a korábbi rögzített mozgás és forgatási korlátok maradnak.
+- A felhő geometriai skálája 1,35-ről 1,50-re nőtt. Saját életkora külön fut a megszállási fázis idejétől: 0,45 s smoothstep fade-in; megszállás nélkül az utolsó 0,9 s smoothstep fade-out. Megszálláskor a megjelenési idő nem indul újra; robbanás/reset továbbra is közvetlen eltávolítás.
+- A felhő megjelenése után 0,15 s múlva SpeakLaugh indul, ha Abe még a fingási állapotban van. A natív SpeakLaugh ugyanazon fingás későbbi eseményéből nem duplázódik; az egyéb nevetés változatlan. Az esemény Play_vox_abe_laugh, natív kódból ellenőrizve.
+- Ellenőrzés: Core OK (áttűnés végpontok, tartomány és folytonosság, megszállási eset), Release 0 hiba / 0 figyelmeztetés, hook-kapu 106 célpont / 0 veszélyes megosztás. A kinézet és a hallható időzítés még játékpróbát igényel.
