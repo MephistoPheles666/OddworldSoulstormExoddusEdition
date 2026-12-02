@@ -4,10 +4,10 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 namespace ExoddusMod.Plugin.Features
 {
-    /// <summary>A direct event for one resident native voice sound, with the original Wwise routing and volume.</summary>
+    /// <summary>A standalone single-sound node referencing native voice media without its random idle parent.</summary>
     internal static class GasComplaint
     {
-        private const uint Event = 0x7E1D5101;
+        private const uint Event = 0x7E1D5201;
         private static IntPtr _bankMemory;
         private static bool _ready;
         public static void Play(global::MudokonSlave mud)
@@ -30,12 +30,16 @@ namespace ExoddusMod.Plugin.Features
                         throw new InvalidOperationException("Gas complaint event bank: " + result);
                     // Wwise memory-view requires this tiny buffer to remain resident for the bank's lifetime.
                     _bankMemory = memory; memory = IntPtr.Zero; _ready = true;
-                    Probe.Note($"BREWFART direct complaint bank loaded: {bank}, media=92394624");
+                    Probe.Note($"BREWFART single-sound complaint bank v2 loaded: {bank}, media=92394624, random parent removed");
                 }
                 finally { if (memory != IntPtr.Zero) Marshal.FreeHGlobal(memory); }
             }
+            // Recovery may already have started the native random idle response. Stop that event on this actor only.
+            global::AkSoundEngine.ExecuteActionOnEvent(3030196359u,
+                global::AkActionOnEventType.AkActionOnEventType_Stop, mud.gameObject, 40,
+                global::AkCurveInterpolation.AkCurveInterpolation_Linear);
             var playing = global::AkSoundEngine.PostEvent(Event, mud.gameObject);
-            Probe.Note($"BREWFART recovered Mudokon {mud.name}: This guy stinks; playing={playing}");
+            Probe.Note($"BREWFART recovered Mudokon {mud.name}: fixed media=92394624; playing={playing}");
         }
     }
 }
