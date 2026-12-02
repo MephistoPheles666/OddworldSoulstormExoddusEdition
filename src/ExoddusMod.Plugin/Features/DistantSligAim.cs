@@ -60,6 +60,13 @@ namespace ExoddusMod.Plugin.Features
                 _facing = null;
             }
 
+            if (DistantSlig.NativeLocomotion(slig))
+            {
+                // Native locomotion owns facing while walking. Remember it for the next aimed shot.
+                _facing = slig.transform.forward;
+                return;
+            }
+
             var normal = LaneNormal(abe, camera);
             var right = Gunner.ScreenRight(normal, ToNumerics(camera.transform.right));
             var aim = Aiming(slig) ? FindAim(camera, abe, slig, normal) : null;
@@ -106,7 +113,7 @@ namespace ExoddusMod.Plugin.Features
             Vector2? saved = null;
             Guard.Run(Feature, () =>
             {
-                if (!DistantSlig.IsHeld(__instance) || !__instance.IsPossessed) return;
+                if (!DistantSlig.IsHeld(__instance) || !__instance.IsPossessed || DistantSlig.NativeLocomotion(__instance)) return;
                 var aim = global::OddInput.Cached.Slig.Aim;
                 var across = Gunner.AimAcrossThatKeepsFacing(aim.x, __instance.m_bFacingRight);
                 if (across == aim.x) return;

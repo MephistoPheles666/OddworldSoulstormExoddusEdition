@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using ExoddusMod.Core;
 using HarmonyLib;
@@ -7,7 +8,7 @@ namespace ExoddusMod.Plugin.Features
 {
     /// <summary>
     /// What is different for a slig that chanting took from another lane: it is watched from Abe's viewpoint, and it
-    /// turns, aims and shoots where it stands instead of walking off a platform that is only scenery around it.
+    /// turns, aims and shoots where it stands, or walks within a physically verified static platform corridor.
     /// A slig reached by steering the ball is not touched.
     /// </summary>
     internal static class DistantSlig
@@ -20,8 +21,15 @@ namespace ExoddusMod.Plugin.Features
         private static int _unpossessedFrames;
         private static bool _cameraHeld;
         private static string _lastSeen;
+        private static DistantSligWalk _walk;
 
         internal static global::PantsSlig Held => _held;
+
+        internal static bool NativeLocomotion(global::Character character)
+        {
+            try { return IsHeld(character) && _walk != null && _walk.NativeLocomotion; }
+            catch (Exception e) { _walk?.Fail(e.GetType().Name + ": " + e.Message); return false; }
+        }
 
         public static void Install(Harmony harmony)
         {
@@ -31,16 +39,17 @@ namespace ExoddusMod.Plugin.Features
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeCameraUpdate)));
             // Pinning the body. The game moves a character in two steps inside DefaultMove: it advances the
             // character's place on its platform path, then moves the body (walking, turning steps, aiming, gravity).
-            // Both are stopped; everything else in DefaultMove, turning to the path included, stays the game's own.
+            // Both are stopped for a gunner; a surveyed walker must pass both checks before either may advance.
             harmony.Patch(AccessTools.Method(typeof(global::Character), "DefaultMove"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeDefaultMove)),
-                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterDefaultMove)));
+                postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterDefaultMove)),
+                finalizer: new HarmonyMethod(typeof(DistantSlig), nameof(FinishDefaultMove)));
             harmony.Patch(AccessTools.Method(typeof(global::SplineRevival.PathController), "AddDistance"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforePathAdvance)));
             harmony.Patch(AccessTools.Method(typeof(global::Character), "Move"),
                 prefix: new HarmonyMethod(typeof(DistantSlig), nameof(BeforeBodyMove)));
-            // Gunner: to both of the game's questions about the movement keys the answer is "no" for the held slig, so
-            // it never starts walking or turning by itself. Everything else it asks for (aim, fire, leaving) stays.
+            // A stationary/aiming gunner still answers "no" to both direction questions.
+            // Only a surveyed walker outside aim mode uses the native answers.
             harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInFacingDirection"),
                 postfix: new HarmonyMethod(typeof(DistantSlig), nameof(AfterAskedForDirection)));
             harmony.Patch(AccessTools.Method(typeof(global::ControllableCharacter), "InputInOppositeFacingDirection"),
@@ -57,6 +66,8 @@ namespace ExoddusMod.Plugin.Features
             _held = slig;
             _anchor = slig.transform.position;
             _unpossessedFrames = 0;
+            _lastSeen = null;
+            _walk = new DistantSligWalk(slig);
         }
 
         public static void Release(string why)
@@ -64,6 +75,7 @@ namespace ExoddusMod.Plugin.Features
             if (ReferenceEquals(_held, null)) return;
             var slig = _held;
             _held = null;
+            _walk = null;
             if (slig != null) Probe.Note($"POSSESS released {slig.gameObject.name}: {why}");
         }
 
@@ -86,31 +98,64 @@ namespace ExoddusMod.Plugin.Features
             return update;
         }
 
-        // True while the game is inside the held slig's own movement update.
-        private static bool _movingHeldSlig;
-
-        // What the game's Move() reports for a body standing on something (CollisionFlags.Below). Its answer feeds
-        // the ground check, so a pinned slig is never found to be in the air.
+        // Scoped to the exact character/path, restored even through nested movement or exceptions.
+        private sealed class MoveContext
+        {
+            public global::Character Character;
+            public global::SplineRevival.PathController Path;
+            public float StartT;
+            public bool Walking, Blocked;
+        }
+        private static MoveContext _moving;
         private const int StandingOnGround = 4;
 
-        private static void BeforeDefaultMove(global::Character __instance)
+        private static void BeforeDefaultMove(global::Character __instance, out MoveContext __state)
         {
-            _movingHeldSlig = false;
-            Guard.Run(Feature, () => _movingHeldSlig = IsHeld(__instance));
+            __state = _moving;
+            _moving = null;
+            var held = false;
+            Guard.Run(Feature, () => held = IsHeld(__instance));
+            if (!held) return;
+            var context = new MoveContext { Character = __instance };
+            _moving = context; // default is the proven pin, including a failed preparation
+            Guard.Run(Feature, () =>
+            {
+                context.Path = __instance.m_PathController;
+                context.StartT = context.Path == null ? 0f : context.Path.t;
+                context.Walking = NativeLocomotion(__instance);
+            });
         }
+        private static void AfterDefaultMove(MoveContext __state) => _moving = __state;
+        private static Exception FinishDefaultMove(Exception __exception, MoveContext __state)
+        { _moving = __state; return __exception; }
 
-        private static void AfterDefaultMove() => _movingHeldSlig = false;
-
-        private static void BeforePathAdvance(ref float distance)
+        private static void BeforePathAdvance(global::SplineRevival.PathController __instance,
+            ref float distance, bool allowForwardFlip, bool flattenDistance)
         {
-            if (_movingHeldSlig) distance = 0f;
+            var context = _moving;
+            if (context == null || context.Path != __instance) return;
+            var held = false;
+            Guard.Run(Feature, () => held = IsHeld(context.Character));
+            if (!held) return;
+            if (context.Walking && !context.Blocked && _walk != null
+                && _walk.MayAdvance(distance, allowForwardFlip, flattenDistance)) return;
+            context.Blocked = true;
+            distance = 0f;
         }
-
-        private static bool BeforeBodyMove(global::Character __instance, ref int __result)
+        private static bool BeforeBodyMove(global::Character __instance, Vector3 __0, ref int __result)
         {
-            var pinned = false;
-            Guard.Run(Feature, () => pinned = IsHeld(__instance));
-            if (!pinned) return true;
+            var held = false;
+            Guard.Run(Feature, () => held = IsHeld(__instance));
+            if (!held) return true;
+            var context = _moving;
+            if (context != null && context.Character == __instance && context.Walking && !context.Blocked
+                && _walk != null && _walk.MayMove(__0, context.StartT)) return true;
+            // No body move has happened yet. Restore the path cursor too, rather than pulling a falling body back.
+            if (context != null && context.Character == __instance && context.Walking && context.Path != null)
+            {
+                context.Blocked = true;
+                Guard.Run(Feature, () => context.Path.SetPathT(context.StartT));
+            }
             __result = StandingOnGround;
             return false;
         }
@@ -120,7 +165,7 @@ namespace ExoddusMod.Plugin.Features
             var answer = __result;
             Guard.Run(Feature, () =>
             {
-                if (answer && IsHeld(__instance)) answer = false;
+                if (answer && IsHeld(__instance) && !NativeLocomotion(__instance)) answer = false;
             });
             __result = answer;
         }
@@ -137,6 +182,7 @@ namespace ExoddusMod.Plugin.Features
                     return;
                 }
                 _unpossessedFrames = 0;
+                _walk?.Tick();
                 // Before the game's own update, so that its aiming already sees the side chosen for this frame.
                 DistantSligAim.Face(__instance);
                 // Nothing puts it back any more: the trace shows whether anything still gets past the pin.

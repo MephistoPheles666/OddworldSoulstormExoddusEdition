@@ -37,7 +37,7 @@ namespace ExoddusMod.Core
         private const string TextColour = "#A8A8A8";
 
         public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status,
-            bool keys = false, bool orbs = false, bool items = false, bool gas = false, string drinkKey = "F1")
+            bool keys = false, bool orbs = false, bool items = false, bool gas = false, string drinkKey = "F1", bool backgroundWalk = false)
         {
             var lines = new List<HelpLine>();
             if (gas) lines.Add(new HelpLine(drinkKey, "Drink Brew; orb into gas, hold Chant: boom"));
@@ -55,6 +55,7 @@ namespace ExoddusMod.Core
             if (orbs) lines.Add(new HelpLine("ZAPPER ORBS", "Explosives, flames, brew + flare, your slig"));
             if (auto)
             {
+                if (backgroundWalk) lines.Add(new HelpLine("A / D", "Background slig: walk on safe platforms"));
                 lines.Add(new HelpLine("CHANT", "Steer orb; auto: background sligs only"));
                 lines.Add(new HelpLine("RMB / S+RMB", "Distant slig: aim aside / near platform"));
             }

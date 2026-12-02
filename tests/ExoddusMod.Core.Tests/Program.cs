@@ -1257,5 +1257,56 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(lines <= 20);
 }
 
+// Menu help advertises walking only when the feature and background possession are installed.
+{
+    var status = new ModStatus(1f, false, true, true, true);
+    Check(HelpText.Lines(false,false,false,true,status,backgroundWalk:true).Any(x=>x.Key == "A / D"));
+    Check(!HelpText.Lines(false,false,false,true,status,backgroundWalk:false).Any(x=>x.Key == "A / D"));
+    Check(!HelpText.Lines(false,false,false,false,status,backgroundWalk:true).Any(x=>x.Key == "A / D"));
+}
+
+// Background walking needs contiguous, physical support and a complete survey.
+{
+    Check(!PlatformWalk.Qualifies(0.35f, 0.35f));
+    Check(PlatformWalk.Qualifies(0f, 3.15f));
+    Check(!PlatformWalk.Qualifies(float.NaN, 10f));
+    Check(!PlatformWalk.Qualifies(-1f, 10f));
+    Check(PlatformWalk.Supported(true,false,0.1f,1f));
+    Check(!PlatformWalk.Supported(true,true,0f,1f));
+    Check(!PlatformWalk.Supported(false,false,0f,1f));
+    Check(!PlatformWalk.Supported(true,false,-0.5f,1f));
+    Check(!PlatformWalk.Supported(true,false,0f,0.5f));
+    Check(!PlatformWalk.Supported(true,false,float.NaN,1f));
+    Check(PlatformWalk.Inside(0.5f,0f,1f) && !PlatformWalk.Inside(1.01f,0f,1f));
+    Check(!PlatformWalk.Inside(float.NaN,0f,1f));
+    Check(PlatformWalk.Samples(0.7f) >= 4 && PlatformWalk.Samples(2f) == 0);
+    Check(PlatformWalk.Samples(float.NaN) == 0);
+    Check(PlatformWalk.NativeLocomotion(true,true,true,false));
+    Check(!PlatformWalk.NativeLocomotion(true,true,true,true));
+    Check(!PlatformWalk.NativeLocomotion(false,true,true,false));
+    Check(!PlatformWalk.NativeLocomotion(true,false,true,false));
+    var longPlatform = new PlatformSurvey(40f); var probes = 0;
+    while(!longPlatform.Complete && probes++ < 1000) longPlatform.Observe(true);
+    Check(longPlatform.Walkable && probes < 240 && longPlatform.Ahead <= 40f && longPlatform.Behind <= 40f);
+    var shortPlatform = new PlatformSurvey(40f);
+    for (var i=0;!shortPlatform.Complete && i<1000;i++) shortPlatform.Observe(Math.Abs(shortPlatform.NextOffset) < 0.6f);
+    Check(shortPlatform.Complete && !shortPlatform.Walkable);
+    var oneSide = new PlatformSurvey(4f);
+    while(!oneSide.Complete) oneSide.Observe(oneSide.NextOffset >= 0f);
+    Check(oneSide.Walkable && oneSide.Behind == 0f && oneSide.Ahead <= 4f);
+    var gap = new PlatformSurvey(40f); var sawBeyondGap=false;
+    while(!gap.Complete)
+    {
+        var d=gap.NextOffset; if(d>1.8f) sawBeyondGap=true;
+        gap.Observe(d>=0f && (d<1.6f || d>3f));
+    }
+    Check(!sawBeyondGap && !gap.Walkable);
+    var invalid = new PlatformSurvey(40f); invalid.Observe(false);
+    Check(invalid.Complete && !invalid.Walkable);
+    var partial = new PlatformSurvey(40f); partial.Observe(true);
+    for(var i=0;i<20;i++) partial.Observe(true);
+    Check(!partial.Walkable); // discovering long ground on both sides is not enough until survey completes
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

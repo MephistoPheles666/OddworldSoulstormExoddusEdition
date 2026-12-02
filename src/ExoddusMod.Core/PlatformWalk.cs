@@ -1,0 +1,60 @@
+using System;
+namespace ExoddusMod.Core
+{
+    public static class PlatformWalk
+    {
+        public const float Step = 0.35f;
+        public const float MinimumSpan = 3f;
+        public const float MaximumMove = 1.5f;
+        public static bool Qualifies(float behind, float ahead)
+            => float.IsFinite(behind) && float.IsFinite(ahead) && behind >= 0f && ahead >= 0f
+                && behind + ahead >= MinimumSpan;
+        public static bool Inside(float t, float minimum, float maximum)
+            => float.IsFinite(t) && float.IsFinite(minimum) && float.IsFinite(maximum)
+                && minimum <= maximum && t >= minimum && t <= maximum;
+        public static bool Supported(bool ownFloor, bool dynamicFloor, float heightError, float normalUp)
+            => ownFloor && !dynamicFloor && float.IsFinite(heightError) && float.IsFinite(normalUp)
+                && Math.Abs(heightError) <= 0.22f && normalUp >= 0.8661f;
+        public static int Samples(float distance)
+            => !float.IsFinite(distance) || distance < 0f || distance > MaximumMove ? 0
+                : Math.Max(1, (int)Math.Ceiling(distance / (Step * 0.5f)));
+        public static bool NativeLocomotion(bool enabled, bool surveyed, bool possessed, bool aiming)
+            => enabled && surveyed && possessed && !aiming;
+    }
+
+    /// <summary>A bounded, incremental survey. Never skips a failed point to reach another island.</summary>
+    public sealed class PlatformSurvey
+    {
+        private readonly int _limit;
+        private int _ahead = 1, _behind = 1;
+        private bool _origin, _forward = true, _aheadDone, _behindDone;
+        public PlatformSurvey(float reach) { _limit = (int)Math.Floor(Math.Clamp(float.IsFinite(reach) ? reach : 40f, 4f, 100f) / PlatformWalk.Step); }
+        public bool Complete { get; private set; }
+        public float Ahead { get; private set; }
+        public float Behind { get; private set; }
+        public bool Walkable => Complete && _origin && PlatformWalk.Qualifies(Behind, Ahead);
+        public float NextOffset => !_origin ? 0f : _forward ? _ahead * PlatformWalk.Step : -_behind * PlatformWalk.Step;
+        public void Observe(bool supported)
+        {
+            if (Complete) return;
+            if (!_origin)
+            {
+                _origin = supported;
+                if (!supported) Complete = true;
+                return;
+            }
+            if (_forward)
+            {
+                if (supported) Ahead = _ahead * PlatformWalk.Step;
+                _aheadDone = !supported || _ahead >= _limit; _ahead++;
+            }
+            else
+            {
+                if (supported) Behind = _behind * PlatformWalk.Step;
+                _behindDone = !supported || _behind >= _limit; _behind++;
+            }
+            Complete = _aheadDone && _behindDone;
+            _forward = !_aheadDone && (_behindDone || !_forward);
+        }
+    }
+}

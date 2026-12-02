@@ -23,6 +23,7 @@ namespace ExoddusMod.Plugin
             Probe.Attach(Log, session);
             Toggles.Bind(Config);
             BrewFart.Bind(Config);
+            DistantSligWalk.Bind(Config);
             MovementWatch.Bind(Config);
             InstallFeatures();
             InstallProbes(folder);
@@ -84,7 +85,7 @@ namespace ExoddusMod.Plugin
             var gas = Feature(harmony, "PossessableBrewFarts", "Drink Brew, steer the orb into its gas cloud and hold Chant again to detonate it.", BrewFart.Install);
 
             // The help lists only what is really running, with the state the switches are in now.
-            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs, items, gas, BrewFart.DrinkKey);
+            MenuHelp.Lines = () => HelpText.Lines(skip, tap, mines, auto, Toggles.Status(), keys, orbs, items, gas, BrewFart.DrinkKey, DistantSligWalk.Enabled);
             Feature(harmony, "MenuHelp", "Lists the mod's controls on the main menu and the pause menu.", MenuHelp.Install);
         }
 
