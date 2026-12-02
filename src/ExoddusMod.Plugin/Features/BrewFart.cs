@@ -150,6 +150,7 @@ namespace ExoddusMod.Plugin.Features
                 var t = Time.time;
                 var bob = Vector3.up * (0.055f * Mathf.Sin(t * 2.3f) + 0.025f * Mathf.Sin(t * 4.1f));
                 _cloud.transform.position = _at + bob;
+                _gasLook?.Tick(t);
             }
         }
 
@@ -220,7 +221,15 @@ namespace ExoddusMod.Plugin.Features
                 Lights.Add((light, light.enabled));
                 light.enabled = false;
             }
-            Probe.Note("BREWFART manually possessed on orb contact; release Chant, then hold again to explode");
+            // Exact PlayerEnter event, resolved from the game's metadata. Stop only the orb's own loop on this actor.
+            Guard.Run("BrewGasAudio", () =>
+            {
+                var result = global::AkSoundEngine.ExecuteActionOnEvent(4286797632u,
+                    global::AkActionOnEventType.AkActionOnEventType_Stop, ball.gameObject, 80,
+                    global::AkCurveInterpolation.AkCurveInterpolation_Linear);
+                Probe.Note($"BREWFART spirit orb loop stop: {result}");
+            });
+            Probe.Note("BREWFART manually possessed on orb contact; spirit orb sound stopped");
             return true;
         }
 

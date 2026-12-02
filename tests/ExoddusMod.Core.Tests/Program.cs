@@ -97,6 +97,18 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Check(PossessionMode.AutoTargets(10f, background, order, manualTargetPresent: true).Count == 0);
 }
 
+// The cloud stays compact over long times and cannot become an upward steam column.
+{
+    for (var i = 0; i < GasWisp.Count; i++)
+        foreach (var t in new[] { 0f, 0.5f, 3f, 30f, 1000f })
+        {
+            var a = GasWisp.At(i, t);
+            Check(Math.Abs(a.Position.X) <= 0.091f && Math.Abs(a.Position.Y) <= 0.056f && Math.Abs(a.Position.Z) <= 0.036f);
+            Check(a.Size >= 0.16f && a.Size <= 0.24f && a.Alpha >= 0f && a.Alpha <= 0.061f);
+            Check(System.Numerics.Vector3.Distance(a.Position, GasWisp.At(i, t + 0.01f).Position) < 0.002f);
+        }
+}
+
 // CallGate_PassesFirstNThenThrottles
 {
     var g = new CallGate(2, 1.0);

@@ -17,10 +17,13 @@ namespace ExoddusMod.Plugin.Features
         private Transform _hand, _elbow, _shoulder, _head;
         private readonly Dictionary<Transform, Quaternion> _rest = new Dictionary<Transform, Quaternion>();
         private static global::Abe _restoreIK;
-        private static float _restorePositionWeight, _restoreRotationWeight;
-        private float _positionWeight, _rotationWeight;
+        private static float _restorePositionWeight, _restoreRotationWeight, _restoreHintWeight;
+        private static Vector3 _restoreHintPosition;
+        private float _positionWeight, _rotationWeight, _hintWeight;
+        private Vector3 _hintPosition;
+        private bool _hintCaptured;
         private float _bottleHeight = 0.35f;
-        private Vector3 _bottleAxis = Vector3.up, _bottleCentre;
+        private Vector3 _bottleAxis = Vector3.up, _bottleCentre, _bottleTip;
         private bool _soundStarted;
         private int _ikFrame = -1;
 
@@ -68,27 +71,43 @@ namespace ExoddusMod.Plugin.Features
                 _bottle.transform.localRotation = Quaternion.identity;
                 foreach (var child in _bottle.GetComponentsInChildren<Transform>(true)) child.gameObject.SetActive(true);
                 foreach (var renderer in _bottle.GetComponentsInChildren<Renderer>(true)) renderer.enabled = true;
-                // Mesh bounds remain available on inactive prefabs, unlike renderer world bounds.
+                // Measure the WHOLE bottle, including the neck/cap; the first submesh may only be its cap.
+                var low = Vector3.one * float.MaxValue;
+                var high = Vector3.one * float.MinValue;
+                var measured = false;
                 foreach (var mesh in _bottle.GetComponentsInChildren<MeshFilter>(true))
-                    if (mesh.sharedMesh != null)
+                {
+                    if (mesh.sharedMesh == null) continue;
+                    var bounds = mesh.sharedMesh.bounds;
+                    for (var corner = 0; corner < 8; corner++)
                     {
-                        var size = mesh.sharedMesh.bounds.size;
-                        var scale = mesh.transform.lossyScale;
-                        _bottleHeight = Mathf.Clamp(Mathf.Max(size.x * Mathf.Abs(scale.x),
-                            Mathf.Max(size.y * Mathf.Abs(scale.y), size.z * Mathf.Abs(scale.z))), 0.2f, 0.5f);
-                        var axis = size.y >= size.x && size.y >= size.z ? Vector3.up
-                            : size.x >= size.z ? Vector3.right : Vector3.forward;
-                        _bottleAxis = _bottle.transform.InverseTransformDirection(mesh.transform.TransformDirection(axis)).normalized;
-                        _bottleCentre = _bottle.transform.InverseTransformPoint(mesh.transform.TransformPoint(mesh.sharedMesh.bounds.center));
-                        break;
+                        var signs = new Vector3((corner & 1) == 0 ? -1f : 1f,
+                            (corner & 2) == 0 ? -1f : 1f, (corner & 4) == 0 ? -1f : 1f);
+                        var point = bounds.center + Vector3.Scale(bounds.extents, signs);
+                        var local = _bottle.transform.InverseTransformPoint(mesh.transform.TransformPoint(point));
+                        low = Vector3.Min(low, local); high = Vector3.Max(high, local);
+                        measured = true;
                     }
+                }
+                if (!measured) throw new InvalidOperationException("Brew bottle has no measurable model");
+                var size = high - low;
+                var longest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+                _bottleAxis = size.y >= longest * 0.7f ? Vector3.up : size.x >= size.z ? Vector3.right : Vector3.forward;
+                var height = _bottleAxis.y > 0f ? size.y : _bottleAxis.x > 0f ? size.x : size.z;
+                _bottleCentre = (low + high) * 0.5f;
+                _bottleTip = _bottleCentre + _bottleAxis * height * 0.5f;
+                var worldHeight = _bottle.transform.TransformVector(_bottleAxis * height).magnitude;
+                if (worldHeight > 0.0001f) _bottle.transform.localScale *= 0.28f / worldHeight;
+                _bottleHeight = 0.28f;
             }
             finally { Object.Destroy(holder); }
         }
 
         private Vector3 Forward => _abe.GetFlatDirection().normalized;
-        private Vector3 Mouth => _head.position + Forward * 0.26f + Vector3.up * 0.08f;
-        private Vector3 Wrist => Mouth + Forward * (_bottleHeight * 0.55f + 0.04f) - Vector3.up * (_bottleHeight * 0.33f);
+        private Vector3 Mouth => _head.position + Forward * 0.2f + Vector3.up * 0.06f;
+        // Grip near the bottle neck, close to the face: elbow down, forearm raised, not an outstretched arm.
+        private Vector3 Wrist => Mouth + Forward * 0.075f - Vector3.up * 0.055f;
+        private Vector3 ElbowHint => _shoulder.position - Vector3.up * 0.24f - Forward * 0.03f;
 
         // Invoked after the game's OnAnimatorIK, within Unity's IK pass, so the animator actually solves the arm.
         public void ApplyIK(global::Character character, int layer, float seconds)
@@ -96,10 +115,18 @@ namespace ExoddusMod.Plugin.Features
             if (character != _abe || layer != 0 || _head == null || !_abe.animator.isHuman) return;
             var weight = GasMotion.DrinkLift(seconds);
             var animator = _abe.animator;
+            if (!_hintCaptured)
+            {
+                _hintWeight = animator.GetIKHintPositionWeight(AvatarIKHint.LeftElbow);
+                _hintPosition = animator.GetIKHintPosition(AvatarIKHint.LeftElbow);
+                _hintCaptured = true;
+            }
             animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, weight);
             animator.SetIKPosition(AvatarIKGoal.LeftHand, Wrist);
-            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, weight * 0.75f);
-            animator.SetIKRotation(AvatarIKGoal.LeftHand, Quaternion.LookRotation(-Forward, Vector3.up));
+            // No guessed world-space wrist rotation: let the arm's native neutral wrist follow the bent forearm.
+            animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, 0f);
+            animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, weight);
+            animator.SetIKHintPosition(AvatarIKHint.LeftElbow, ElbowHint);
             _ikFrame = Time.frameCount;
         }
 
@@ -116,12 +143,16 @@ namespace ExoddusMod.Plugin.Features
                     AimJoint(_shoulder, target);
                 }
             }
+            // Keep the hand's neutral LOCAL rotation as the forearm bends; no world-space wrist twist.
+            if (_hand != null && _rest.TryGetValue(_hand, out var neutralWrist)) _hand.localRotation = neutralWrist;
             if (_bottle != null && _hand != null)
             {
-                var axis = Vector3.Slerp(Vector3.up, (-Forward * 0.85f + Vector3.up * 0.52f).normalized, weight);
+                // The bottle's opening, rather than its centre, reaches the lips. The base tilts ABOVE the opening.
+                var axis = Vector3.Slerp(Vector3.up, (-Forward * 0.94f - Vector3.up * 0.34f).normalized, weight);
                 _bottle.transform.rotation = Quaternion.FromToRotation(_bottleAxis, axis);
-                _bottle.transform.position = _hand.position + axis * (_bottleHeight * 0.1f)
-                    - _bottle.transform.TransformVector(_bottleCentre);
+                var carriedTip = _hand.position + Vector3.up * (_bottleHeight * 0.7f);
+                var tip = Vector3.Lerp(carriedTip, Mouth + Forward * 0.015f, weight);
+                _bottle.transform.position = tip - _bottle.transform.TransformVector(_bottleTip);
             }
             if (!_soundStarted && seconds >= 0.42f)
             {
@@ -160,6 +191,8 @@ namespace ExoddusMod.Plugin.Features
             if (_restoreIK == null || character != _restoreIK || layer != 0) return;
             character.animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _restorePositionWeight);
             character.animator.SetIKRotationWeight(AvatarIKGoal.LeftHand, _restoreRotationWeight);
+            character.animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _restoreHintWeight);
+            character.animator.SetIKHintPosition(AvatarIKHint.LeftElbow, _restoreHintPosition);
             _restoreIK = null;
         }
 
@@ -170,6 +203,8 @@ namespace ExoddusMod.Plugin.Features
                 _restoreIK = _abe;
                 _restorePositionWeight = _positionWeight;
                 _restoreRotationWeight = _rotationWeight;
+                _restoreHintWeight = _hintWeight;
+                _restoreHintPosition = _hintPosition;
             }
             if (_soundStarted && _abe != null)
                 Guard.Run("BrewDrinkSound", () => global::AkSoundEngine.ExecuteActionOnEvent(DrinkEvent,

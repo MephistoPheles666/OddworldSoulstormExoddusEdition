@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ExoddusMod.Core;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -10,6 +11,9 @@ namespace ExoddusMod.Plugin.Features
     internal sealed class BrewGasLook : IDisposable
     {
         public GameObject Root { get; private set; }
+        private ParticleSystem _system;
+        private readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> _particles =
+            new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(GasWisp.Count);
         private readonly List<Material> _materials = new List<Material>();
         private readonly List<Texture2D> _textures = new List<Texture2D>();
 
@@ -28,30 +32,18 @@ namespace ExoddusMod.Plugin.Features
                 var image = ImageOf(sourceRenderer.sharedMaterial);
                 var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended");
                 if (shader == null) throw new InvalidOperationException("No unlit transparent shader available");
-                var copy = EffectCopy.Make(original.gameObject, position, true, "brew vapour", 0.18f);
-                copy.transform.SetParent(look.Root.transform, true);
-                copy.transform.localScale = Vector3.one * 0.2f;
-                var system = copy.GetComponent<ParticleSystem>();
+                // A NEW particle system: the native texture is reused, none of SteamOut's velocity/force/shape modules.
+                var system = look.Root.AddComponent<ParticleSystem>();
+                look._system = system;
                 system.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = system.main;
                 main.loop = true;
-                main.startLifetime = 1.1f;
-                main.startSpeed = 0.08f;
-                main.startSize = 0.65f;
-                main.startColor = new Color(0.65f, 1f, 0.28f, 0.1f);
-                main.maxParticles = 24;
-                var colours = system.colorOverLifetime;
-                colours.enabled = false; // original black smoke gradients must not multiply the green back to black
-                var shape = system.shape;
-                shape.shapeType = ParticleSystemShapeType.Sphere;
-                shape.scale = Vector3.one * 0.2f;
+                main.maxParticles = GasWisp.Count;
                 var emission = system.emission;
-                emission.SetBursts(new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ParticleSystem.Burst>(0));
-                emission.enabled = true;
-                emission.rateOverTime = 14f;
+                emission.enabled = false;
                 var renderer = system.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Billboard;
-                renderer.maxParticleSize = 0.055f;
+                renderer.maxParticleSize = 0.04f;
                 var material = new Material(shader);
                 look._materials.Add(material);
                 var mask = look.WhiteMask(image);
@@ -59,12 +51,32 @@ namespace ExoddusMod.Plugin.Features
                 if (material.HasProperty("_Color")) material.SetColor("_Color", Color.white);
                 if (material.HasProperty("_TintColor")) material.SetColor("_TintColor", Color.white);
                 renderer.sharedMaterial = material;
-                system.Simulate(0.6f, true, true, true);
                 system.Play(true);
-                Probe.Note($"BREWFART vapour source={original.name}, texture={image.name}, shader={shader.name}; one small translucent emitter");
+                look.Tick(Time.time);
+                Probe.Note($"BREWFART gas texture source={original.name}, texture={image.name}; eight bounded wisps, no inherited steam motion");
                 return look;
             }
             catch { look.Dispose(); throw; }
+        }
+
+        public void Tick(float seconds)
+        {
+            if (_system == null) return;
+            for (var i = 0; i < GasWisp.Count; i++)
+            {
+                var point = GasWisp.At(i, seconds);
+                _particles[i] = new ParticleSystem.Particle
+                {
+                    position = new Vector3(point.Position.X, point.Position.Y, point.Position.Z),
+                    velocity = Vector3.zero,
+                    startLifetime = 10f,
+                    remainingLifetime = 10f,
+                    startSize = point.Size,
+                    startColor = new Color32(166, 255, 71, (byte)(255f * point.Alpha)),
+                    rotation = point.Rotation,
+                };
+            }
+            _system.SetParticles(_particles, GasWisp.Count);
         }
 
         private static Texture ImageOf(Material material)
@@ -134,6 +146,7 @@ namespace ExoddusMod.Plugin.Features
         {
             if (Root != null) Object.Destroy(Root);
             Root = null;
+            _system = null;
             foreach (var material in _materials) if (material != null) Object.Destroy(material);
             foreach (var texture in _textures) if (texture != null) Object.Destroy(texture);
             _materials.Clear(); _textures.Clear();

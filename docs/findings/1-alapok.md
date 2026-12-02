@@ -361,3 +361,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A felhő tényleges kézi gömbkontaktusra vehető át. Kántálás felengedése nem robbant; új 0,8 s tartás igen. A felhő és más kézi előtéri célpontok megakadályozzák a háttérslig automatikus kiválasztását.
 - Ivás 2,4 s, kijjebb tett célpont; kisebb, sokkal alacsonyabb alfájú egy emitteres gáz; lassabb gyorsulás/fékezés és folytonos függőleges mozgás; eredeti Fizzy Pop-robbanás.
 - Core OK, Python 10/10, fordítás 0 hiba/figyelmeztetés, natív kapu 103/0. Játékban még nem tesztelt javítás; a látvány/input és a Pop prefab működése csak játékban igazolható.
+
+## 26. Gázpamacs, ivópóz és spirit orb búgás
+
+- Tulajdonos: a felhő felfelé áramló gőzoszlop, az ivókar/csukló/palack illeszkedése rossz; a gömb folyamatos hangja nem kell a gázhoz. A session-20261202-165536.log SteamOut / Smoke_Thick forrást mutat.
+- A SteamOut teljes effektjének másolása helyett új, mozgásmodulok nélküli részecskerendszer. A játék textúrája marad, nyolc alacsony alfájú pamacs kötött térfogatban lélegzik/gomolyog. A részecskék sebessége nulla, helyük számított és nem integrálódik felfelé.
+- Ivás: teljes modell bounds, palacknyílás mint illesztési pont; a kéz a nyak közelében, könyök lefelé vezetve. A világkoordinátás LookRotation csuklókényszer kikerült, semleges helyi csuklóforgás marad. Az eredeti könyök-IK is helyreáll a végén.
+- Spirit orb: a natív PlayerEnter által indított konkrét esemény a metadata alapján Play_abe_posetion_Orb; csak ennek Stop művelete fut a felhő átvételekor a gömb saját hangforrásán.
+- A palack fogyása az előző build tesztnaplójában igazolt; a kézi átvétel és hosszú lenyomásos robbanás útvonalát nem változtattuk.
+- Új teszt a pamacsok térfogat-, méret-, alfa- és folytonossági korlátaira hosszú időn át. A javítás játékbeli kinézete és hallhatósága még nem tesztelt.
