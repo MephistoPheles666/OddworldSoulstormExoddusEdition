@@ -231,11 +231,13 @@ namespace ExoddusMod.Plugin.Features
                 finally { Object.Destroy(baked); }
             }
             if (points == 0) throw new InvalidOperationException("No mouth-height head surface found; drink pose not applied");
-            var lip = head + Vector3.up * (mouthY - head.y - 0.025f) + forward * (front + 0.010f);
+            // The broad surface band finds the projecting nose/upper muzzle, not the lip itself.
+            // Calibrate the contact point below and behind that surface; the arm now reaches it accurately.
+            var lip = head + Vector3.up * (mouthY - head.y - 0.065f) + forward * (front - 0.040f);
             _mouthInHead = _head.InverseTransformPoint(lip);
-            _headGuardCentre = _head.InverseTransformPoint(head + Vector3.up * (mouthY - head.y) + forward * front * 0.2f);
+            _headGuardCentre = _head.InverseTransformPoint(head + Vector3.up * (mouthY - head.y + 0.040f) + forward * front * 0.15f);
             _headGuardRadius = Mathf.Clamp(front * 0.8f, 0.1f, 0.18f);
-            Probe.Note($"BREWFART measured mouth: vertices={points}, front={front:F3}, headLocal={_mouthInHead}");
+            Probe.Note($"BREWFART measured mouth: vertices={points}, front={front:F3}, headLocal=({_mouthInHead.x:F3},{_mouthInHead.y:F3},{_mouthInHead.z:F3})");
         }
 
         private static System.Numerics.Vector3 N(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);

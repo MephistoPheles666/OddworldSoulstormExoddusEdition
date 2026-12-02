@@ -412,3 +412,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Az egyszer számolt végpózt kis helyi forgatási lépésekkel finomítjuk (4/2/1/0,5 fok, legfeljebb 4 kör lépésenként), ugyanazon 135/145/95 fokos korlátok mellett. A cél a tényleges modellnyílás és szájcél távolságának csökkentése, fejbe lógási büntetéssel. A teljes emelési út végső ellenőrzése romló fejközeli ütközésnél elveti a finomítást. Ez kizárólag egyszer, iváskezdéskor fut, nem képkockánként; a fogás és a palack összetartozása változatlan.
 - Felhőskála 1,50-ről 1,68-ra (+12%), a képernyőméret-korlát hozzáigazítva. Az alfa és áttűnés változatlan.
 - Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, hook-kapu 106/0. A tényleges új illesztési hiba és a kinézet játékpróbával igazolandó.
+
+
+## 32. A szájcél anatómiai helyének korrigálása (2026-12-02)
+
+- A tulajdonosi közeli képen az üveg továbbra is túl magasan és távol van. A session-20261202-181911.log viszont két ivásnál is 0,001 m illesztési hibát mutat: a végpóz finomítása működik, a kijelölt célpont nem a kívánt ajakpozíció.
+- A széles mesh-sáv legelőrébb álló felszínét eddig ajaknak tekintettük; ez az orr/felső pofarész vetületét is befoghatja. A felszínhez viszonyított kalibráció most a korábbi célhoz képest 0,040 m-rel lejjebb és 0,050 m-rel Abe felé mutat. A koponyát közelítő védőgömb középpontja magasabbra/hátrébb kerül, hogy az ajak előtti régió ne legyen tiltott. A kar-, csukló- és fogásvezérlés változatlan.
+- A célpont naplója most 3 tizedesre írja a helyi koordinátákat. Ez képi kalibráció; az új kontakt tényleges látványát még ellenőrizni kell a játékban.
+- Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, hook-kapu 106/0.
