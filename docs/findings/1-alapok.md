@@ -335,3 +335,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - A zapper tüze a Greeterén használt `HeatSensor.FireFX` másolata, ha van ilyen a jelenetben (Greeter már égett); különben a játék törhető-tárgy tüze. A másolat ilyenkor pontból indul, nem a Greeter hálójából (`EffectCopy.FromAPoint`), de a sugár nem állítható (interop). Napló: `EFFECT orb fire (a Greeter fire) copied from ...`.
 - **Korlát:** a Greeter tüze csak akkor másolható, ha a `FireFX` már létezik; ha a pályán még egy Greeter sem égett, a zapper a játék általános tüzét kapja.
 - Játékban nem tesztelt.
+
+## 23. Brew ivás és megszállható zöld gázfelhő (2026-12-02)
+
+- Új, külön kapcsolható funkció: F1-re egy BrewBottle ivása, eljárással összeállított palackos karmozdulat, majd a natív AbeGamespeakFart animáció és hang. A felhő az animáció m_bFartMessageSent eseménye után jelenik meg.
+- A felhő a következő kántálással a megszállási gömb vezérlését használja, annak saját mozgásával, ütközésével és kamerájával. A slig- és egyéb célpontkeresés csak erre a repülésre kimarad. Felengedett Chant vagy Cancel: egyszeri robbanás.
+- A FizzyPow spawnPrefabOnBreak eredeti robbanó prefabját használjuk; saját orb/Greeter robbanáskezelés hozzákapcsolva. A rendelkezésre álló natív API-t és a Chant/ball/fart folyamatot interop és gépi kód olvasásával vizsgáltuk.
+- Várakozási idő 20 s, vezérlési idő legfeljebb 30 s játékidőben. Pause alatt megáll az időzítés. Halál/visszatöltés/pályaváltás: takarítás robbanás nélkül. Új mentési adatszerkezet nincs.
+- Ellenőrzés: Core konzolos tesztek OK, Python eszköztesztek 10/10; Release fordítás 0 hiba / 0 figyelmeztetés; hook-megosztási kapu 102 célpont, 0 veszélyes megosztás.
+- **Játékban még nem tesztelt prototípus.** Az ivás látványa, a részecskék/shader, tényleges input/kamera/visszatérés, robbanási sebzés és hang működését játékpróba igazolhatja. Részletek: docs/plans/2026-12-02-brew-fart.md.

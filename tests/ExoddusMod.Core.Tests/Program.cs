@@ -8,6 +8,49 @@ void Check(bool condition, [System.Runtime.CompilerServices.CallerArgumentExpres
     Console.WriteLine($"FAIL: {what}");
 }
 
+// Brew: one bottle, one possession, one detonation; interruption does not explode.
+{
+    var gas = new BrewFartCycle();
+    Check(!gas.Drink(true, 0));
+    Check(!gas.Drink(false, 1));
+    Check(gas.Drink(true, 1));
+    Check(!gas.Drink(true, 99));
+    gas.Advance(1f);
+    Check(!gas.FinishDrink());
+    Check(!gas.Possess());
+    gas.Advance(0.5f);
+    Check(gas.FinishDrink());
+    Check(!gas.FinishDrink());
+    Check(gas.ReleaseCloud());
+    Check(!gas.ReleaseCloud());
+    Check(gas.Possess());
+    Check(!gas.Possess());
+    Check(gas.Detonate());
+    Check(!gas.Detonate());
+    Check(!gas.Busy);
+    Check(gas.Drink(true, 1));
+    gas.Advance(2f); gas.FinishDrink(); gas.ReleaseCloud();
+    gas.Advance(BrewFartCycle.WaitingSeconds);
+    Check(gas.Expired && !gas.Possess());
+    gas.Reset();
+    Check(!gas.Detonate());
+    gas.Drink(true, 1); gas.Advance(2f); gas.FinishDrink(); gas.ReleaseCloud(); gas.Possess();
+    gas.Advance(-10f);
+    Check(gas.Elapsed == 0f);
+    gas.Advance(BrewFartCycle.ControlSeconds);
+    Check(gas.Expired);
+    gas.Reset();
+    Check(!gas.Detonate());
+}
+
+// The new control is advertised only when the feature is installed, using its configured key.
+{
+    var status = new ModStatus(1f, false, true, true, true);
+    Check(HelpText.Lines(true, true, true, true, status, gas: true, drinkKey: "F11")
+        .Any(line => line.Key == "F11" && line.Text.Contains("Brew")));
+    Check(!HelpText.Lines(true, true, true, true, status).Any(line => line.Text.Contains("Drink Brew")));
+}
+
 // CallGate_PassesFirstNThenThrottles
 {
     var g = new CallGate(2, 1.0);

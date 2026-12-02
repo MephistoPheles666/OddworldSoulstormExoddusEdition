@@ -37,9 +37,10 @@ namespace ExoddusMod.Core
         private const string TextColour = "#A8A8A8";
 
         public static IReadOnlyList<HelpLine> Lines(bool skip, bool tap, bool mines, bool auto, ModStatus status,
-            bool keys = false, bool orbs = false, bool items = false)
+            bool keys = false, bool orbs = false, bool items = false, bool gas = false, string drinkKey = "F1")
         {
             var lines = new List<HelpLine>();
+            if (gas) lines.Add(new HelpLine(drinkKey, "Drink Brew; hold Chant to fly gas, release: boom"));
             if (tap) lines.Add(new HelpLine("F2", $"One-tap actions: {OnOff(status.OneTap)}"));
             if (skip) lines.Add(new HelpLine("F3", $"Skip any cutscene: {OnOff(status.SkipAny)}"));
             lines.Add(new HelpLine("F4", $"Show mod info: {OnOff(status.Hud)}"));

@@ -572,6 +572,20 @@ namespace ExoddusMod.Plugin.Features
             });
         }
 
+        // A custom cloud uses the native Explosion prefab, so it has no Explosive sender for AfterExplosive.
+        internal static void GasBlast(Vector3 from, float radius)
+        {
+            if (!Installed) return;
+            Guard.Run(Feature, () =>
+            {
+                Refresh();
+                foreach (var orb in Orbs.Values.ToList())
+                    if (orb.It != null && !orb.Destroyed && orb.It.isActiveAndEnabled
+                        && Vector3.Distance(from, Centre(orb)) <= radius + orb.Radius)
+                        Harm(orb, OrbRules.BlastShare, "a possessed brew cloud");
+            });
+        }
+
         private static float ShareOf(Orb orb, string item) => OrbRules.ShareOf(item, orb.Greeter != null);
 
         private static float _tankSeconds;

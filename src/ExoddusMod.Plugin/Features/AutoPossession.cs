@@ -51,6 +51,8 @@ namespace ExoddusMod.Plugin.Features
                 Reset();
                 DistantSlig.Release("the ball restarted");
 
+                if (BrewFart.UsingBall) return;
+
                 // Only a chant starts an attempt. Leaving a slig also restarts the ball (from the slig or from the
                 // ball itself), and that one must not grab the next slig.
                 if (fromCharacter == null || fromCharacter.TryCast<global::Abe>() == null) return;
