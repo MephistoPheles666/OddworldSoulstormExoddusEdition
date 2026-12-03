@@ -522,3 +522,13 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Ellenőrzés: Core OK (saját ignorált padló aktív/inaktív pályarögzítéssel, idegen ignorált padló tiltása, valódi idegen fizikai támasz, ignorált réteg tiltása és korábbi perem/felmérési tesztek), Release 0 hiba/figyelmeztetés, Python 12/12 OK, hook-kapu 109/0 és diff --check OK. A játék futott az ellenőrzéskor; az új DLL telepítése kilépésre vár. A minigunos járás és a korábbi helyben célzó sligek működése újra játékpróbát igényel.
 
 - Telepítés megerősítve: a tulajdonos kilépése után, zárt játék mellett a b48c6e9 javítás telepítve. Mentés- és korábbi DLL-mentés: 20261202-235917. Mindkét telepített DLL bájtonként egyezik a Release kimenettel. A járőrplatformos játékpróba továbbra is nyitott.
+
+
+## 42. A saját padló ignorált rétegének helyes kezelése (2026-12-03)
+
+- Tulajdonosi visszajelzés: továbbra is helyben állnak; felvetés, hogy a régi gunner-rögzítés maradt aktív. A session-20261203-000013.log egyértelműen mutatja, hogy az új felmérés még mindig elutasít offset=0-nál, így a régi rögzítés jogosultsági ága fut. Nem egy már engedélyezett sétát tilt egy másik régi hook.
+- Mindhárom slignél (Sniper / Curved Path (31), Rocketeer / CurvedPath, Standard / CurvedPath) ugyanaz a konkrét minta: own=True, layerIgnored=True, pairIgnored=True, pathLock=True, dynamic=False, up=1.000, dy=-0.060. A natív floor Mesh aktív, engedélyezett, nem trigger és statikus.
+- A 41. javítás csak a saját ignorált páron lépett túl; a layerIgnored továbbra is feltétlen tiltás volt. A mostani szabály: saját/kapcsolódó natív padló ÉS aktív natív pályarögzítés esetén a pár- és rétegignorálás is elfogadott. Minden más padlóhoz mindkét fizikai ütközésnek engedélyezettnek kell lennie. A talpmintázás, magasság, dőlés, statikus padló, rések, tartomány és lépésenkénti peremellenőrzés továbbra is szükséges. A játék ütközési beállításait nem módosítjuk.
+- Célzott regressziós teszt a napló pontos adatával: a régi szabállyal három bukás; a javítással Core OK. A saját padló inaktív pályarögzítéssel, idegen ignorált padló és idegen ignorált réteg továbbra is tiltott. A gunner/célzás/módkapcsolás hookokhoz nem nyúltunk.
+- Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, Python 12/12 OK, 109 natív célpont / 0 veszélyes megosztás. Telepítve zárt játék mellett; mentésmásolat saves-20261203-124402, előző DLL-ek build-before-brew-fart-20261203-124403. Mindkét telepített DLL bájtonként egyezik a Release kimenettel.
+- A fix a naplózott elutasítás okát kezeli. A tényleges járás, szélek, kétirányú fordulás és RMB/S+RMB átmenet újra tulajdonosi játékpróbát igényel; az eredményt nem tekintjük előre igazoltnak.

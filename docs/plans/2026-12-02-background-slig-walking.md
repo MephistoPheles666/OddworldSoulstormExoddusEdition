@@ -23,3 +23,7 @@ A 40. megfigyelés tartalmazza a megvalósítást és korlátait. Core/Release/P
 ## Járőrplatform-próba utáni javítás
 
 A 41. megfigyelés alapján a saját padló natív IgnoreCollision párja nem tiltható vakon: aktív natív pályarögzítéssel elfogadott. Nem saját padló csak valódi fizikai ütközéssel és teljes talpmintázással támogathat mozgást. A metadata FloorCollider hiánya esetén is van tényleges világpadló-vizsgálat. Minden korábbi perem-/tartománykorlát megmarad; a napló az elutasítás pontos feltételét is rögzíti.
+
+## Saját padló rétegignorálása
+
+A 42. megfigyelés konkrét runtime flag-jei alapján aktív natív pályarögzítésű saját padlón a pair és layer ignorálása is megengedett. Idegen padlón továbbra is valódi, nem ignorált fizikai ütközés kell. A korábbi perem-/felmérési szabályok és a gunner/célzás hookok változatlanok. Naplóadatot reprodukáló RED→GREEN teszt és zárt játék melletti telepítés kész; játékpróba nyitott.

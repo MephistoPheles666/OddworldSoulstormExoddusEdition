@@ -15,10 +15,10 @@ namespace ExoddusMod.Core
         public static bool Supported(bool verifiedSupport, bool dynamicFloor, float heightError, float normalUp)
             => verifiedSupport && !dynamicFloor && float.IsFinite(heightError) && float.IsFinite(normalUp)
                 && Math.Abs(heightError) <= 0.22f && normalUp >= 0.8661f;
-        // CurvedPath.SetIgnoreCollisions deliberately ignores the character's own floor collider.
-        // It is still support while the native path-lock owns the character's height.
+        // A native-owned floor can have both pair and layer collision disabled.
+        // Only active native path locking replaces those collisions; unrelated floors still need both enabled.
         public static bool CollisionSupport(bool ownFloor, bool layerIgnored, bool pairIgnored, bool nativePathLock)
-            => !layerIgnored && (!pairIgnored || (ownFloor && nativePathLock));
+            => (ownFloor && nativePathLock) || (!layerIgnored && !pairIgnored);
         public static int Samples(float distance)
             => !float.IsFinite(distance) || distance < 0f || distance > MaximumMove ? 0
                 : Math.Max(1, (int)Math.Ceiling(distance / (Step * 0.5f)));
