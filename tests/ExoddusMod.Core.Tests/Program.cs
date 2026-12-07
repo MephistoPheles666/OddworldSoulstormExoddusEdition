@@ -1324,5 +1324,15 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!partial.Walkable); // discovering long ground on both sides is not enough until survey completes
 }
 
+// Walk_ALiftIsTheSamePlatform_AnythingElseThatMovesIsNot
+{
+    Check(PlatformWalk.SamePlatform(0f, 0f, 0f, 0f, 0f));
+    Check(PlatformWalk.SamePlatform(0f, -4.47f, 0f, 0f, 0f));          // the log: only the height goes up and down
+    Check(PlatformWalk.SamePlatform(0.001f, 8f, 0.001f, 0.05f, 0f));
+    Check(!PlatformWalk.SamePlatform(0.1f, 0f, 0f, 0f, 0f) && !PlatformWalk.SamePlatform(0f, 0f, -0.1f, 0f, 0f));
+    Check(!PlatformWalk.SamePlatform(0f, 1f, 0f, 2f, 0f) && !PlatformWalk.SamePlatform(0f, 0f, 0f, 0f, 0.1f));
+    Check(!PlatformWalk.SamePlatform(0f, float.NaN, 0f, 0f, 0f));
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

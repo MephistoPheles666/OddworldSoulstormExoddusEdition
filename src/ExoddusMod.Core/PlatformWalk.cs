@@ -19,6 +19,11 @@ namespace ExoddusMod.Core
         // Only active native path locking replaces those collisions; unrelated floors still need both enabled.
         public static bool CollisionSupport(bool ownFloor, bool layerIgnored, bool pairIgnored, bool nativePathLock)
             => (ownFloor && nativePathLock) || (!layerIgnored && !pairIgnored);
+        // A lift carries its path straight up and down: the path's own parameter, and so the surveyed range, still
+        // holds. Anything sliding sideways, turning or resizing is another matter.
+        public static bool SamePlatform(float movedX, float movedY, float movedZ, float turned, float resized)
+            => float.IsFinite(movedY) && Math.Abs(movedX) < 0.005f && Math.Abs(movedZ) < 0.005f
+                && turned < 0.1f && resized < 0.001f;
         public static int Samples(float distance)
             => !float.IsFinite(distance) || distance < 0f || distance > MaximumMove ? 0
                 : Math.Max(1, (int)Math.Ceiling(distance / (Step * 0.5f)));

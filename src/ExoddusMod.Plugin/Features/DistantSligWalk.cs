@@ -61,7 +61,7 @@ namespace ExoddusMod.Plugin.Features
                     _initialized = true;
                     Probe.Note($"WALK survey started: {_name}, path={_curve.name}, t={_originT:F3}, radius={_radius:F2}; gunner until complete");
                 }
-                if (!SamePath()) { Fail("path changed or platform moved"); return; }
+                if (!SamePath()) { Fail("path changed or platform moved (" + PathChange() + ")"); return; }
                 if (_survey.Complete || _surveyFrame == Time.frameCount) return;
                 _surveyFrame = Time.frameCount;
                 for (var i = 0; i < 6 && !_survey.Complete; i++)
@@ -87,13 +87,24 @@ namespace ExoddusMod.Plugin.Features
             }
             catch (Exception e) { Fail(e.GetType().Name + ": " + e.Message); }
         }
-        private bool SamePath() => _slig != null && _path != null && _curve != null
-            && _body != null && _body.enabled && _body.detectCollisions
-            && _slig.m_PathController == _path && _path.curvedPath == _curve
-            && _path.useFront == _useFront && Mathf.Abs(_path.offset - _offset) < 0.01f
-            && Vector3.Distance(_curve.transform.position, _pathPosition) < 0.005f
-            && Quaternion.Angle(_curve.transform.rotation, _pathRotation) < 0.1f
-            && Vector3.Distance(_curve.transform.lossyScale, _pathScale) < 0.001f;
+        private bool SamePath()
+        {
+            if (_slig == null || _path == null || _curve == null || _body == null || !_body.enabled || !_body.detectCollisions
+                || _slig.m_PathController != _path || _path.curvedPath != _curve
+                || _path.useFront != _useFront || Mathf.Abs(_path.offset - _offset) >= 0.01f) return false;
+            var moved = _curve.transform.position - _pathPosition;
+            return PlatformWalk.SamePlatform(moved.x, moved.y, moved.z,
+                Quaternion.Angle(_curve.transform.rotation, _pathRotation),
+                Vector3.Distance(_curve.transform.lossyScale, _pathScale));
+        }
+        // Which of those it was, for the log.
+        private string PathChange()
+        {
+            if (_slig == null || _path == null || _curve == null || _body == null) return "something is gone";
+            return $"body={_body.enabled}/{_body.detectCollisions}, samePath={_slig.m_PathController == _path && _path.curvedPath == _curve}, "
+                + $"front={_path.useFront == _useFront}, offset={_path.offset - _offset:F3}, moved={_curve.transform.position - _pathPosition}, "
+                + $"turned={Quaternion.Angle(_curve.transform.rotation, _pathRotation):F2}";
+        }
         private Vector3 PathPoint(float t) => _path.GetPosition(t, _path.useFront, _path.offset) + _rootOffset;
         private bool InCorridor(float t) => SamePath() && PlatformWalk.Inside(t, _minimumT, _maximumT);
 

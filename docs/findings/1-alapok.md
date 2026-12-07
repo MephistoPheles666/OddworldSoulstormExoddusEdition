@@ -532,3 +532,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Célzott regressziós teszt a napló pontos adatával: a régi szabállyal három bukás; a javítással Core OK. A saját padló inaktív pályarögzítéssel, idegen ignorált padló és idegen ignorált réteg továbbra is tiltott. A gunner/célzás/módkapcsolás hookokhoz nem nyúltunk.
 - Ellenőrzés: Core OK, Release 0 hiba / 0 figyelmeztetés, Python 12/12 OK, 109 natív célpont / 0 veszélyes megosztás. Telepítve zárt játék mellett; mentésmásolat saves-20261203-124402, előző DLL-ek build-before-brew-fart-20261203-124403. Mindkét telepített DLL bájtonként egyezik a Release kimenettel.
 - A fix a naplózott elutasítás okát kezeli. A tényleges járás, szélek, kétirányú fordulás és RMB/S+RMB átmenet újra tulajdonosi játékpróbát igényel; az eredményt nem tekintjük előre igazoltnak.
+
+## 43. Háttér-slig séta liftező platformon (2026-12-07)
+
+- A 12.03-i naplókban (session-20261203-125331, -161835) a padlót a mod már elfogadta, de a felmérés kb. 1 s múlva `path changed or platform moved` okkal leállt (Rocketeer, Grenadier, Shotgun).
+- Ugyanott a DISTANT sorok szerint a sligek x és z koordinátája állandó, a magasságuk viszont kb. 2 egység/s sebességgel fel-le jár: liftező platformon állnak. Az eddigi szabály minden elmozdulást tiltott.
+- Javítás: `PlatformWalk.SamePlatform` a tisztán függőleges elmozdulást ugyanannak a platformnak tekinti (a felmért tartomány a pálya t paraméterében van, ezért érvényes marad). Vízszintes elmozdulás, forgás, átméretezés, pályaváltás továbbra is tilt; a lépésenkénti talp- és peremellenőrzés változatlan. Az elutasítás most kiírja, melyik feltétel bukott.
+- Ez a 2026-12-02-i terv "mozgó platform nem engedett" szabályának szűk lazítása. Visszakapcsolás: BackgroundSligs/WalkOnVerifiedPlatforms = false.
+- RED→GREEN teszt, Release 0/0, Python-tesztek, hook-kapu 109/0; telepítve (mentés: saves-20261207-193629). Játékban NEM igazolt: járás mozgás közben, peremek, RMB/S+RMB átmenet, x10.
