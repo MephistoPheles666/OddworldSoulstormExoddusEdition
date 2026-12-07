@@ -76,6 +76,7 @@ namespace ExoddusMod.Plugin.Features
             var slig = _held;
             _held = null;
             _walk = null;
+            DistantSligCamera.Restore();
             if (slig != null) Probe.Note($"POSSESS released {slig.gameObject.name}: {why}");
         }
 
@@ -94,6 +95,8 @@ namespace ExoddusMod.Plugin.Features
                     Probe.Note(hold ? "POSSESS camera held on Abe's view" : "POSSESS camera follows the game again");
                 }
                 update = !hold;
+                if (_held != null) DistantSligCamera.Follow(_held);
+                else DistantSligCamera.Restore();
             });
             return update;
         }

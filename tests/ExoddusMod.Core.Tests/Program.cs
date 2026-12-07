@@ -1334,5 +1334,31 @@ Check(!ForegroundAim.Active(true, true, false));
     Check(!PlatformWalk.SamePlatform(0f, float.NaN, 0f, 0f, 0f));
 }
 
+// Possession_ASligJustOutsideThePictureIsStillReachable_OnlyWhenNoneIsOnIt
+{
+    var abe = new ScreenPoint(0.5f, 0.4f, 12f);
+    var above = new ScreenPoint(0.3f, 1.2f, 22f);
+    var farBelow = new ScreenPoint(0.5f, -1.5f, 27f);
+    var behind = new ScreenPoint(0.5f, 0.5f, -3f);
+    var all = new[] { above, farBelow, behind };
+    Check(TargetChoice.Order(abe, all, 16f / 9f).Count == 0);
+    Check(TargetChoice.Reachable(abe, all, 16f / 9f).SequenceEqual(new[] { 0 }));
+    var onScreen = new ScreenPoint(0.9f, 0.9f, 22f);
+    Check(TargetChoice.Reachable(abe, new[] { above, onScreen }, 16f / 9f).SequenceEqual(new[] { 1 }));
+}
+
+// CameraFocus_ZoomsInGentlyAndComesBack
+{
+    var amount = 0f;
+    for (var i = 0; i < 120; i++) amount = CameraFocus.Step(amount, true, 1f / 60f);
+    Check(amount > 0.99f && amount <= 1f);
+    Check(CameraFocus.Step(0f, true, 1f / 60f) < 0.1f);          // no jump on the first frame
+    Check(CameraFocus.Step(amount, false, 1f / 60f) < amount);
+    Check(CameraFocus.Step(0.5f, true, 0f) == 0.5f);
+    Check(Math.Abs(CameraFocus.FieldOfView(40f, 0f) - 40f) < 0.001f);
+    var zoomed = CameraFocus.FieldOfView(40f, 1f);
+    Check(zoomed < 32f && zoomed > 22f);
+}
+
 Console.WriteLine(failures == 0 ? "OK" : $"{failures} check(s) failed");
 return failures == 0 ? 0 : 1;

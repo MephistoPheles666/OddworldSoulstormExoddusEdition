@@ -70,7 +70,8 @@ namespace ExoddusMod.Plugin.Features
                 }
 
                 var abe = See(camera, Centre(fromCharacter));
-                var visible = TargetChoice.Order(abe, candidates, camera.aspect);
+                var visible = TargetChoice.Reachable(abe, candidates, camera.aspect);
+                if (TargetChoice.Order(abe, candidates, camera.aspect).Count == 0) NoteWhereTheyStand(found, candidates);
                 var names = new List<string>();
                 foreach (var index in visible)
                 {
@@ -80,7 +81,7 @@ namespace ExoddusMod.Plugin.Features
                         fromCharacter.OnSameZPlane(found[index].transform)));
                 }
                 Probe.Note(string.Format(CultureInfo.InvariantCulture,
-                    "POSSESS Abe depth {0:F1}; visible=[{1}] of {2} sligs loaded", abe.Depth, string.Join(", ", names), found.Count));
+                    "POSSESS Abe depth {0:F1}; reachable=[{1}] of {2} sligs loaded", abe.Depth, string.Join(", ", names), found.Count));
 
                 var targets = PossessionMode.AutoTargets(abe.Depth, candidates, visible, HasManualTarget(camera, abe.Depth));
                 if (targets.Count == 0)
@@ -101,6 +102,18 @@ namespace ExoddusMod.Plugin.Features
                 _startPosition = __instance.transform.position;
                 Attempt.Start(ordered);
             });
+        }
+
+        // Diagnostic: with no slig in the picture, where are the loaded ones relative to it?
+        private static void NoteWhereTheyStand(List<global::PantsSlig> found, List<ScreenPoint> points)
+        {
+            for (var i = 0; i < found.Count; i++)
+            {
+                var at = found[i].transform.position;
+                Probe.Note(string.Format(CultureInfo.InvariantCulture,
+                    "POSSESS off screen {0} at ({1:F1},{2:F1},{3:F1}), picture ({4:F2},{5:F2}), depth {6:F1}",
+                    found[i].gameObject.name, at.x, at.y, at.z, points[i].X, points[i].Y, points[i].Depth));
+            }
         }
 
         private static bool HasManualTarget(Camera camera, float abeDepth)

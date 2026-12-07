@@ -540,3 +540,11 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Javítás: `PlatformWalk.SamePlatform` a tisztán függőleges elmozdulást ugyanannak a platformnak tekinti (a felmért tartomány a pálya t paraméterében van, ezért érvényes marad). Vízszintes elmozdulás, forgás, átméretezés, pályaváltás továbbra is tilt; a lépésenkénti talp- és peremellenőrzés változatlan. Az elutasítás most kiírja, melyik feltétel bukott.
 - Ez a 2026-12-02-i terv "mozgó platform nem engedett" szabályának szűk lazítása. Visszakapcsolás: BackgroundSligs/WalkOnVerifiedPlatforms = false.
 - RED→GREEN teszt, Release 0/0, Python-tesztek, hook-kapu 109/0; telepítve (mentés: saves-20261207-193629). Játékban NEM igazolt: járás mozgás közben, peremek, RMB/S+RMB átmenet, x10.
+
+## 44. Delivery cannon lift: elérhetetlen háttér-sligek és kamera (2026-12-07)
+
+- Napló (session-20261207-194549): a Feecoo Depot liftjénél (x≈397) a háttérsligek z=9,5 síkon, y=37–55 emeleteken állnak. Több kántálásnál `visible=[] of 3/4 sligs loaded`: a mod csak a képen belüli középpontú sliget vette célba. Egy sikeres próbánál a slig a bal felső szélen volt (0,11; 0,83).
+- Következtetés (NEM bizonyított): a sligek a képen kívül, de közel voltak. A tulajdonos képernyőképén látott alak azonosítása a naplóból nem lehetséges, mert a képen kívüli sligek helyét eddig nem írtuk ki.
+- Javítás: ha egy slig sincs a képen, a legfeljebb fél képernyőnyire kívül állók is célpontok (`TargetChoice.Reachable`, a sávszabály változatlan). Ilyenkor a napló minden betöltött slig helyét kiírja (`POSSESS off screen`).
+- Kamera (kérés): a megtartott nézet a távoli slig felé fordul (az út 70%-át) és ráközelít (a kép 68%-a), kb. 1 s alatt; a kamera nem mozdul el. S+RMB (lövés Abe platformjára) alatt visszaáll a széles nézet. Elengedéskor az eredeti forgás és látószög visszaáll. Kapcsoló: BackgroundSligs/CameraFocus.
+- RED→GREEN teszt, Release 0/0, Python-tesztek, hook-kapu 109/0; telepítve (mentés: saves-20261207-211731). Játékban NEM igazolt.

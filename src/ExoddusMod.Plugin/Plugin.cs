@@ -24,6 +24,7 @@ namespace ExoddusMod.Plugin
             Toggles.Bind(Config);
             BrewFart.Bind(Config);
             DistantSligWalk.Bind(Config);
+            DistantSligCamera.Bind(Config);
             MovementWatch.Bind(Config);
             InstallFeatures();
             InstallProbes(folder);
