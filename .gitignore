@@ -4,3 +4,4 @@ backup/
 downloads/
 __pycache__/
 dist/
+docs/findings/logs/
