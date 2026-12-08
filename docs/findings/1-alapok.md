@@ -548,3 +548,12 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Javítás: ha egy slig sincs a képen, a legfeljebb fél képernyőnyire kívül állók is célpontok (`TargetChoice.Reachable`, a sávszabály változatlan). Ilyenkor a napló minden betöltött slig helyét kiírja (`POSSESS off screen`).
 - Kamera (kérés): a megtartott nézet a távoli slig felé fordul (az út 70%-át) és ráközelít (a kép 68%-a), kb. 1 s alatt; a kamera nem mozdul el. S+RMB (lövés Abe platformjára) alatt visszaáll a széles nézet. Elengedéskor az eredeti forgás és látószög visszaáll. Kapcsoló: BackgroundSligs/CameraFocus.
 - RED→GREEN teszt, Release 0/0, Python-tesztek, hook-kapu 109/0; telepítve (mentés: saves-20261207-211731). Játékban NEM igazolt.
+
+## 45. Telepítő (2026-12-08)
+
+- Terv: `docs/2026-12-08-telepito-design.md`, megvalósítás: `docs/plans/2026-12-08-telepito.md`. Kód: `installer/`; fordítás: `python -I installer/build.py` (kimenet: `dist/`).
+- A nyers BepInEx-csomag alapból konzolablakot nyit, ezért friss telepítés `[Logging.Console] Enabled = false` beállítást kap.
+- A mod naplózása alapból ki (`Diagnostics/Logging`); a fejlesztői gépen bekapcsolva, enélkül nincs session-napló.
+- Ellenőrizve: telepítő-tesztek zöldek (négy szándékosan elrontott biztonsági szabályt mind észrevettek); a kész csomaggal hamis játékmappán telepítés→eltávolítás csak az eredeti fájlokat hagyta; a valódi játékmappát a kereső megtalálja ("Same" állapot, nem írtunk bele); az ablak oldalai képernyőn kívüli rajzzal átnézve.
+- NEM ellenőrizve: kattintásos végigjárás, tallózó ablak, rendszergazdai újraindítás, SmartScreen, másik gép, tiszta rendszeren az első indítás (unity-libs letöltés, interop-generálás), eltávolítás utáni mentésbetöltés.
+- A licencszövegek még hiányoznak: a kimenet neve ezért `...-NEM-TOVABBADHATO.exe`.
