@@ -69,4 +69,3 @@ python -I installer/build.py
 - `src/ExoddusMod.Plugin` – the BepInEx plugin
 - `installer/` – the installer (English and Hungarian)
 - `tools/` – analysis and helper scripts
-- `docs/` – plans and development notes
