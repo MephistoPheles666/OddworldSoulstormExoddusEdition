@@ -49,7 +49,7 @@ Az A kicsi, minden mai Windows 10/11-en fut, és pontosan a kért folyamatot adj
 | BepInEx 6.0.0-be.793 (Doorstop, `BepInEx\core`, `dotnet`) | az érintetlen, már letöltött zip | nem a saját, használt mappából |
 | `ExoddusMod.dll`, `ExoddusMod.Core.dll` | Release fordítás | |
 | Licencszövegek | letöltendő (7. pont) | a játék `BepInEx\plugins\ExoddusMod\licenses` mappájába is felkerülnek |
-| Borítókép | a tulajdonos küldte | a programba ágyazva |
+| Borítókép | `installer/assets/cover.jpg` (a tulajdonos javított képe, "EXODDUS EDITION", 1672×941) | a programba ágyazva, teljes szélességben, 16:9 arányban, vágás nélkül |
 
 **Nem kerül bele:** a játékból generált `interop`, a Unity-könyvtárak (`unity-libs`; a BepInEx az első indításkor letölti a `unity.bepinex.dev` címről), `probes.txt`, naplók, saját beállítások.
 
@@ -107,7 +107,7 @@ Az A kicsi, minden mai Windows 10/11-en fut, és pontosan a kért folyamatot adj
 ## 7. Amihez a tulajdonos kell
 
 1. **Letöltés jóváhagyása:** a becsomagolt összetevők licencszövegei a hivatalos forrásaikból (kis szövegfájlok). A pontos listát és méretet a megvalósítás elején külön megkérdezem. Licencszövegek nélkül nem adható tovább.
-2. **Borítókép:** a felirat "EXODUS EDITION" (egy d). Marad, ha nem jön javított kép.
+2. **Borítókép:** megérkezett a javított változat két d-vel (2026-12-08). Nincs teendő.
 3. **A mentés próbája:** 10-nél több azonos tárggyal mentve, eltávolítás után betöltődik-e. Ezt játékban neked kell kipróbálni, mielőtt továbbadod.
 
 ## 8. Saját döntéseim (javíthatók)
