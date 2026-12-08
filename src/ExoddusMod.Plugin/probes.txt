@@ -2,7 +2,7 @@
 # All blocks are on for free play. If the game crashes, switch blocks off to find the culprit.
 # Edit the DEPLOYED copy (BepInEx/plugins/ExoddusMod/probes.txt); no rebuild needed.
 
-# 1: akna
+# 1: mines
 FlyingMine.Explode
 FlyingMine.OnTriggerEnter
 FlyingMine.FlyingMineActivate
@@ -12,7 +12,7 @@ Explosion.Explode
 ThrowablePickup.HandleEnvironmentHitV2
 ThrowablePickup.BreakFromImpact
 
-# 2: orb es Greeter
+# 2: orbs and Greeters
 ChantSuppressor.ReceiveDamage
 ChantSuppressor.TakeDamageEvent
 ChantSuppressor.DoAlertZap
@@ -23,7 +23,7 @@ Chantelle.TakeDamageEvent
 #Greeter.ReceiveDamage  (UNSAFE: empty method, code shared with 2642 others)
 Greeter.ZapCharacter
 
-# 3: megszallas
+# 3: possession
 Abe.ChantEnter
 Abe.ChantExit
 Abe.CanUseChant
@@ -39,7 +39,7 @@ ControllableCharacter.Possessed
 ControllableCharacter.EndPossession
 PantsSlig.WillLeavePossessionRange
 
-# 4: melysegi loves
+# 4: shooting into depth
 PantsSlig.GoToShootZ
 PantsSlig.ShootZIdleEnter
 PantsSlig.ShootZFireEnter
@@ -47,7 +47,7 @@ PantsSlig.ShootGunEnter
 ShootingSlig.AimAndShoot
 ShootingSlig.ForceImmediateShooting
 
-# 5: atvezetok
+# 5: cutscenes
 CutsceneHandler.Play
 CutsceneHandler.EnterCutscene
 CutsceneHandler.SkipCutscene

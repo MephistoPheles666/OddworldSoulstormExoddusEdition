@@ -82,7 +82,7 @@ def main():
                 "-define", "icon:auto-resize=256,64,48,32,16", temp / "setup.ico")
             options.append(f"/win32icon:{temp / 'setup.ico'}")
 
-        suffix = "-NEM-TOVABBADHATO"
+        suffix = "-NOT-FOR-DISTRIBUTION"
         if licences():
             (temp / "releasable").write_text("yes")
             options.append(f"/resource:{temp / 'releasable'},releasable")

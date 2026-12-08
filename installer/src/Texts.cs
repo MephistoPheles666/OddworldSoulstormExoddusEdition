@@ -6,7 +6,7 @@ namespace ExoddusSetup
         public string Window, Language, GameFolder, Browse, Install, Uninstall, Next, Back, Close, Accept, DoInstall,
             DoUninstall, TermsTitle, NotFound, NotFoundShort, PickTitle, PickFilter, NotTheGame, GameRunning, ForeignLoader,
             UninstallInfo, InstallDone, InstallDoneKeptLoader, RemovedEverything, RemovedModOnly, NotInstalled, Backup,
-            NoSaves, NeedAdmin, Failed, DevBuild, Terms;
+            NoSaves, NeedAdmin, Failed, DevBuild, BackupFolder, Terms;
 
         public static readonly Texts Hungarian = new Texts
         {
@@ -41,6 +41,7 @@ namespace ExoddusSetup
             NeedAdmin = "Nincs jogosultság a mappa írásához.\n\nÚjrainduljon a telepítő rendszergazdaként?",
             Failed = "Hiba történt, a művelet nem fejeződött be:\n\n",
             DevBuild = "Ellenőrző változat: hiányoznak a licencszövegek, ne add tovább.",
+            BackupFolder = "ExoddusMod mentés-másolatok",
             Terms = @"ExoddusMod – nem hivatalos, rajongói mod az Oddworld: Soulstorm Enhanced Editionhöz
 
 CÉL
@@ -112,6 +113,7 @@ A funkciók a BepInEx\config\local.exoddusmod.cfg fájlban egyenként kikapcsolh
             NeedAdmin = "No permission to write to that folder.\n\nRestart the installer as administrator?",
             Failed = "Something went wrong and the operation did not finish:\n\n",
             DevBuild = "Test build: the licence texts are missing, do not pass it on.",
+            BackupFolder = "ExoddusMod save backups",
             Terms = @"ExoddusMod – an unofficial fan mod for Oddworld: Soulstorm Enhanced Edition
 
 PURPOSE

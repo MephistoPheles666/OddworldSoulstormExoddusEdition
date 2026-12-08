@@ -1,50 +1,52 @@
 # ExoddusMod – Oddworld: Soulstorm "Exoddus Edition"
 
-Nem hivatalos, rajongói mod az **Oddworld: Soulstorm Enhanced Editionhöz**, amely az *Abe's Exoddus* egyes
-képességeit hozza vissza. / *An unofficial fan mod for Oddworld: Soulstorm Enhanced Edition that brings back
-some abilities from Abe's Exoddus.*
+An unofficial fan mod for **Oddworld: Soulstorm Enhanced Edition** that brings back some abilities from
+*Abe's Exoddus* and aims for a funnier game.
 
 ![ExoddusMod](installer/assets/cover.jpg)
 
-## Jogi tudnivalók / Legal
+## Features
 
-- Nem kapcsolódik az Oddworld Inhabitants céghez, és a cég nem hagyta jóvá. Az Oddworld, az Abe és a kapcsolódó
-  nevek, szereplők és védjegyek a jogtulajdonosaiké. *Not affiliated with or approved by Oddworld Inhabitants;
-  all related names, characters and trademarks belong to their owners.*
-- Csak a játék megvásárolt példányával használható; a játék fájljait nem tartalmazza és nem módosítja.
-  *Requires a purchased copy of the game; contains none of its files and modifies none of them.*
-- A saját kód **licenc nélkül** van közzétéve: megtekinthető, de felhasználási jogot nem ad. *No licence is
-  granted for this repository's own code: all rights reserved.* A harmadik fél összetevőinek licencei:
-  [`installer/licenses`](installer/licenses/NOTICES.txt).
-- Garancia nincs, a használat saját kockázatra történik. *No warranty; use at your own risk.*
-
-## AI-használat / Use of AI
-
-A kód, a tesztek, a dokumentáció és a telepítő nagyrészt mesterséges intelligenciával készült (Anthropic Claude,
-OpenAI ChatGPT/Codex), emberi ötletek, irányítás és játékpróbák alapján. A borítókép is AI-val készült.
-*Code, tests, documentation and installer were largely made with AI, following human ideas, direction and
-play-testing; so was the cover picture.*
-
-## Funkciók / Features
-
-| Billentyű / Key | |
+| Key | What it does |
 |---|---|
-| F1 | Brew-ivás, megszállható és felrobbantható gázfelhő / *drink Brew, possess and detonate the gas* |
-| F2 | Egyérintéses műveletek / *one-tap actions* |
-| F3, Space | Átvezetők átugrása / *skip cutscenes* |
-| F4 | A mod kijelzései / *show mod info* |
-| F5 | 99-es halmok, megmaradó tárgyak / *99 per stack, kept items* |
-| F6–F10 | Csalások: tárgyak, sérthetetlenség, ellenőrzőpont, sebesség / *cheats* |
-| Chant | Háttérsligek megszállása / *possess background sligs* |
-| A / D, RMB, S+RMB | Háttérslig: séta, célzás / *walk and aim with a background slig* |
+| F1 | Drink Brew; possess the gas cloud with the orb, hold Chant again to detonate it |
+| F2 | One-tap actions: tying, pickpocketing, untying, healing, closing help |
+| F3, Space | Skip any cutscene or video with one tap |
+| F4 | Show or hide the mod's on-screen information |
+| F5 | Stacks of 99; items are kept from level to level |
+| F6 | 10 of every item (cheat) |
+| F7 | Invincibility, zappers included (cheat) |
+| F8 / F9 | Previous / next checkpoint (cheat) |
+| F10 | Game speed x1 / x2 / x5 / x10 (cheat) |
+| Chant | Steer the orb; if only background sligs can be reached, the nearest is possessed by itself |
+| A / D | Possessed background slig: walk on safe platforms (experimental) |
+| RMB, S+RMB | Possessed background slig: aim to the side / shoot at Abe's platform |
 
-Továbbá: felrobbantható aknák, elpusztítható zapper gömbök, billentyűzet-jelzések, súgó a menükben.
+Without a key: mines explode when hit, blasted or burned; zapper orbs can be destroyed; prompts show keyboard
+keys while you use the keyboard; the camera zooms in on a possessed background slig (experimental); the menus
+list the mod's controls. Each feature can be switched off in `BepInEx\config\local.exoddusmod.cfg`.
 
-## Fordítás / Building
+## Legal
 
-A mappának a játék mappáján belül kell lennie (`<játék>\ExoddusMod`), a játékban pedig telepített
-**BepInEx 6 (IL2CPP, be.793)** kell, amely egyszer már elindult: a plugin a generált
-`BepInEx\interop` fájlokra hivatkozik.
+- Not affiliated with, supported or approved by Oddworld Inhabitants. Oddworld, Abe and the related names,
+  characters and trademarks belong to their owners.
+- For use with a purchased copy of the game. The game's files are not included and not modified.
+- Free of charge; selling it or distributing it for money is not allowed.
+- No licence is granted for this repository's own code: all rights reserved. Third-party components and their
+  licences are listed in [`installer/licenses`](installer/licenses/NOTICES.txt).
+- Provided "as is", without warranty. It may cause faults, crashes or loss of saves; use it at your own risk.
+
+## Use of AI
+
+The code, tests, documentation and installer were largely made with artificial intelligence (Anthropic Claude,
+OpenAI ChatGPT/Codex), following human ideas, direction and play-testing. The cover picture was made with AI
+as well.
+
+## Building
+
+This folder has to sit inside the game folder (`<game>\ExoddusMod`). The game needs **BepInEx 6 (IL2CPP,
+be.793)** installed and started at least once, because the plugin references the generated `BepInEx\interop`
+assemblies.
 
 ```powershell
 dotnet run --project tests/ExoddusMod.Core.Tests
@@ -54,17 +56,17 @@ dotnet run --project tests/ExoddusMod.Core.Tests
 python -I tools/deploy.py
 ```
 
-A telepítő (`dist\ExoddusMod-Setup-<verzió>.exe`) elkészítéséhez a hivatalos BepInEx-csomagot a
-`downloads\bepinex-793` mappába kell tenni (nincs a tárolóban):
+To build the installer (`dist\ExoddusMod-Setup-<version>.exe`), put the official BepInEx package into
+`downloads\bepinex-793` (not part of this repository), then run:
 
 ```powershell
 python -I installer/build.py
 ```
 
-## Felépítés / Layout
+## Layout
 
-- `src/ExoddusMod.Core` – a játéktól független logika, tesztekkel (`tests/`)
-- `src/ExoddusMod.Plugin` – a BepInEx plugin
-- `installer/` – a telepítő forrása
-- `tools/` – elemző- és segédeszközök
-- `docs/` – tervek és fejlesztési jegyzetek
+- `src/ExoddusMod.Core` – logic independent of the game, covered by `tests/`
+- `src/ExoddusMod.Plugin` – the BepInEx plugin
+- `installer/` – the installer (English and Hungarian)
+- `tools/` – analysis and helper scripts
+- `docs/` – plans and development notes

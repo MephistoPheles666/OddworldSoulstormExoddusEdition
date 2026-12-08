@@ -239,8 +239,7 @@ namespace ExoddusSetup
                     keepForeign = true;
                 }
 
-                var backups = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-                    "ExoddusMod mentés-másolatok");
+                var backups = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), _t.BackupFolder);
                 var copy = SaveBackup.Run(SaveBackup.DefaultSaveFolder(), backups, DateTime.Now);
 
                 string outcome;
