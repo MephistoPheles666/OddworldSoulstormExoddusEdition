@@ -1,0 +1,34 @@
+ExoddusMod - third party components / harmadik fél összetevői
+=============================================================
+
+The installer puts the unmodified package "BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0" into the game
+folder. Its components are listed below with their licence file (in this folder) and where their source is.
+ExoddusMod does not modify them. The LGPL libraries are separate files that you may replace with your own builds.
+
+A telepítő a "BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0" csomagot változatlanul teszi a játék mappájába.
+Az összetevői alább, a licencfájljukkal (ebben a mappában) és a forráskódjuk helyével. Az LGPL alatti
+könyvtárak külön fájlok, saját fordítású változatra cserélhetők.
+
+Component (files)                          Licence        Licence file                             Source
+-----------------------------------------  -------------  ---------------------------------------  ----------------------------------------------
+BepInEx (BepInEx\core\BepInEx.*)           LGPL-2.1       BepInEx.txt                              https://github.com/BepInEx/BepInEx (commit dbc82f0)
+UnityDoorstop 4.6.0 (winhttp.dll)          LGPL-2.1       UnityDoorstop.txt                        https://github.com/NeighTools/UnityDoorstop
+Il2CppInterop                              LGPL-3.0       Il2CppInterop.txt, GPL-3.0.txt           https://github.com/BepInEx/Il2CppInterop
+HarmonyX (0Harmony.dll)                    MIT            HarmonyX.txt                             https://github.com/BepInEx/HarmonyX
+MonoMod                                    MIT            MonoMod.txt                              https://github.com/MonoMod/MonoMod
+Mono.Cecil                                 MIT            Mono.Cecil.txt                           https://github.com/jbevain/cecil
+Cpp2IL, LibCpp2IL, StableNameDotNet,       MIT            Cpp2IL.txt                               https://github.com/SamboyCoding/Cpp2IL
+  WasmDisassembler
+Disarm                                     MIT            Disarm.txt                               https://github.com/SamboyCoding/Disarm
+Iced                                       MIT            Iced.txt                                 https://github.com/icedland/iced
+Capstone                                   BSD            Capstone.txt                             https://github.com/capstone-engine/capstone
+Capstone.NET (Gee.External.Capstone)       MIT            Capstone.NET.txt                         https://github.com/9ee1/Capstone.NET
+Dobby (dobby.dll)                          Apache-2.0     Dobby.txt                                https://github.com/jmpews/Dobby
+AsmResolver                                MIT            AsmResolver.txt                          https://github.com/Washi1337/AsmResolver
+AssetRipper.Primitives                     MIT            AssetRipper.Primitives.txt               https://github.com/AssetRipper/AssetRipper.Primitives
+AssetRipper.CIL                            MIT            AssetRipper.CIL.txt                      https://github.com/AssetRipper/AssetRipper.CIL
+SemanticVersioning                         MIT            SemanticVersioning.txt                   https://github.com/adamreeve/semver.net
+.NET runtime (dotnet folder)               MIT and others dotnet-runtime.txt,                      https://github.com/dotnet/runtime
+                                                          dotnet-runtime-THIRD-PARTY-NOTICES.txt
+
+Licence texts retrieved 2026-12-08 from the projects' own repositories (GPL-3.0 from gnu.org).

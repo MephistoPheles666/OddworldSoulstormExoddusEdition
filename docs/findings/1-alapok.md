@@ -557,3 +557,9 @@ A menüsúgó megjelent mindkét menüben (`pakenham rg SDF` betűtípus); a meg
 - Ellenőrizve: telepítő-tesztek zöldek (négy szándékosan elrontott biztonsági szabályt mind észrevettek); a kész csomaggal hamis játékmappán telepítés→eltávolítás csak az eredeti fájlokat hagyta; a valódi játékmappát a kereső megtalálja ("Same" állapot, nem írtunk bele); az ablak oldalai képernyőn kívüli rajzzal átnézve.
 - NEM ellenőrizve: kattintásos végigjárás, tallózó ablak, rendszergazdai újraindítás, SmartScreen, másik gép, tiszta rendszeren az első indítás (unity-libs letöltés, interop-generálás), eltávolítás utáni mentésbetöltés.
 - A licencszövegek még hiányoznak: a kimenet neve ezért `...-NEM-TOVABBADHATO.exe`.
+
+## 46. Licencszövegek és továbbadható telepítő (2026-12-08)
+
+- A tulajdonos jóváhagyásával letöltve 19 licenc- és közleményfájl (kb. 253 KB) a projektek GitHub-tárolóiból, a GPL-3.0 a gnu.org-ról; saját `installer/licenses/NOTICES.txt` az összetevőkkel és forrásaikkal. A BepInEx\core minden DLL-je szerepel benne.
+- Kimenet: `dist/ExoddusMod-Setup-1.0.0.exe` (36,5 MB, 251 fájl a csomagban). Hamis játékmappán telepítés→eltávolítás rendben.
+- Továbbadás előtt még a tulajdonos dolga: kattintásos próba, tiszta gépen/mappában az első indítás, eltávolítás utáni mentésbetöltés.

@@ -70,7 +70,7 @@ def main():
             window = [s for s in sources if s.name != "Program.cs"]
             csc(temp / "pictures.exe", window + [HERE / "tests" / "Pictures.cs"], "/target:winexe",
                 f"/win32manifest:{HERE / 'app.manifest'}")
-            run(temp / "pictures.exe", cover, args.pictures.resolve())
+            run(temp / "pictures.exe", cover, args.pictures.resolve(), bool(licences()))
 
         make_payload(temp / "payload.zip")
         options = ["/target:winexe", f"/win32manifest:{HERE / 'app.manifest'}",

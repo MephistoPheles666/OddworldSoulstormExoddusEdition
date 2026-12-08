@@ -17,7 +17,7 @@ internal sealed class Pictures
         {
             System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(language);
             using (var cover = File.OpenRead(args[0]))
-            using (var form = new MainForm(cover, false, @"C:\Program Files (x86)\Steam\steamapps\common\Oddworld Soulstorm"))
+            using (var form = new MainForm(cover, args[2] == "True", @"C:\Program Files (x86)\Steam\steamapps\common\Oddworld Soulstorm"))
             {
                 form.StartPosition = FormStartPosition.Manual;
                 form.Location = new Point(-4000, -4000);
