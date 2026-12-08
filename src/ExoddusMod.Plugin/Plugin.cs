@@ -13,21 +13,23 @@ namespace ExoddusMod.Plugin
     {
         public const string Guid = "local.exoddusmod";
         public const string Name = "ExoddusMod";
-        public const string Version = "0.1.0";
+        public const string Version = "1.0.0";
 
         public override void Load()
         {
             Log.LogInfo($"{Name} {Version} loaded");
             var folder = Path.GetDirectoryName(typeof(ExoddusPlugin).Assembly.Location) ?? "";
-            var session = OpenSessionLog(folder);
-            Probe.Attach(Log, session);
+            // For finding faults only: a session file, notes in the BepInEx log and the read-only call probes.
+            var logging = Config.Bind("Diagnostics", "Logging", false,
+                "Write detailed diagnostic logs. Only needed to investigate a problem.").Value;
+            Probe.Attach(logging ? Log : null, logging ? OpenSessionLog(folder) : null);
             Toggles.Bind(Config);
             BrewFart.Bind(Config);
             DistantSligWalk.Bind(Config);
             DistantSligCamera.Bind(Config);
             MovementWatch.Bind(Config);
             InstallFeatures();
-            InstallProbes(folder);
+            if (logging) InstallProbes(folder);
             InstallTestKeys();
         }
 

@@ -17,7 +17,7 @@ namespace ExoddusMod.Plugin
         private static bool _failed;
         public static void Bind(ConfigFile config)
         {
-            _enabled = config.Bind("Diagnostics", "AbeMovement", true,
+            _enabled = config.Bind("Diagnostics", "AbeMovement", false,
                 "Read-only MOVE log: mapped jump input, state changes, takeoff/landing, height, velocity and slow frames. Disable to stop movement tracing.");
             Probe.Note($"MOVE observer enabled={_enabled.Value}; airborne samples <=7/s, ground movement <=2/s plus input/state events");
         }
